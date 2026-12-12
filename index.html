@@ -494,10 +494,33 @@ function drawSquat(x,y,s,col){
 /* ============================================================
    无用技能关卡：重力感应 + 端面不洒 + 推车冰壶
    ============================================================ */
-const GYRO={on:false,gamma:null,beta:null,zero:null,zeroB:null,bound:false,err:''};
-function gyroRaw(){return ROT?GYRO.beta:GYRO.gamma;}
-function gyroZero(){return ROT?GYRO.zeroB:GYRO.zero;}
-function setGyroZero(){if(ROT)GYRO.zeroB=GYRO.beta;else GYRO.zero=GYRO.gamma;}
+const GYRO={on:false,gamma:null,beta:null,zero:{0:null,90:null,180:null,270:null},sm:null,quad:0,bound:false,err:''};
+/* 屏幕实际朝向：0 竖持 / 90 顺时针横置 / 180 倒竖 / 270 逆时针横置 */
+function gyroQuad(){
+  let a=0;
+  if(screen.orientation&&typeof screen.orientation.angle==='number')a=screen.orientation.angle;
+  else if(typeof window.orientation==='number')a=window.orientation;
+  a=((a%360)+360)%360;
+  return a>=45&&a<135?90:a>=135&&a<225?180:a>=225&&a<315?270:0;
+}
+/* 左右倾斜（画面里往左/往右倒）。横屏时左右倾斜对应 beta，竖屏对应 gamma，
+   不换算就会横屏下"越晃越歪"——这是本关之前手感不稳的根因 */
+function gyroRaw(){
+  const q=gyroQuad(),b=GYRO.beta,g=GYRO.gamma;
+  if(q===90) return b==null?null:-b;
+  if(q===270)return b==null?null:b;
+  if(q===180)return g==null?null:-g;
+  return g;
+}
+/* 前后倾斜（往怀里收 / 往外推） */
+function gyroFB(){
+  const q=gyroQuad(),b=GYRO.beta,g=GYRO.gamma;
+  if(q===90||q===270)return g;
+  return b;
+}
+function gyroVal(){return GYRO.sm!=null?GYRO.sm:gyroRaw();}
+function gyroZero(){return GYRO.zero[gyroQuad()];}
+function setGyroZero(){GYRO.zero[gyroQuad()]=gyroVal();GYRO.sm=null;}
 function initGyro(){
   if(GYRO.bound)return;
   const D=window.DeviceOrientationEvent;
@@ -505,8 +528,15 @@ function initGyro(){
   const h=e=>{
     if(e.gamma!=null)GYRO.gamma=e.gamma;
     if(e.beta!=null)GYRO.beta=e.beta;
-    if(!GYRO.on&&gyroRaw()!=null){GYRO.on=true;setGyroZero();}
+    const q=gyroQuad();
+    if(q!==GYRO.quad){GYRO.quad=q;GYRO.sm=null;}          // 换朝向：丢掉旧朝向的滤波值
+    const r=gyroRaw();
+    if(r==null)return;
+    GYRO.sm=(GYRO.sm==null)?r:GYRO.sm+(r-GYRO.sm)*0.35;   // 低通，滤掉手抖毛刺
+    if(GYRO.zero[q]==null)GYRO.zero[q]=GYRO.sm;
+    GYRO.on=true;
   };
+  addEventListener('orientationchange',()=>setTimeout(()=>{const q=gyroQuad();if(GYRO.zero[q]==null)GYRO.zero[q]=gyroVal();},120));
   const bind=()=>{
     GYRO.bound=true;
     addEventListener('deviceorientation',h,true);
@@ -534,7 +564,8 @@ const STAGES=[
 const Soup={
   init(){
     initGyro();
-    if(GYRO.on)setGyroZero();
+    GYRO.sm=null;
+    if(GYRO.on&&gyroZero()==null)setGyroZero();
     this.dragTilt=null;
     this.sx=W*0.36;
     this.baseY=470;
@@ -687,7 +718,14 @@ const Soup={
     let spd=0;
     if(this.boost)spd=368;else if(this.btn.fwd)spd=218;
     /* 站着不动时持续对齐零点：把手柄放好、端起来的角度变化不会被当成倾斜 */
-    if(spd===0&&!this.btn.back){this.idle=(this.idle||0)+dt;if(this.idle>0.3&&GYRO.on)setGyroZero();}
+    if(spd===0&&!this.btn.back){
+      this.idle=(this.idle||0)+dt;
+      /* 只在确实端平时才对齐零点，否则玩家故意歪着端会被一点点吃掉 */
+      if(this.idle>0.3&&GYRO.on){
+        const gg=(gyroVal()==null?0:gyroVal())-(gyroZero()==null?0:gyroZero());
+        if(Math.abs(gg)<3)setGyroZero();
+      }
+    }
     else this.idle=0;
     if(this.btn.back)spd=-95;
     this.spd=spd;
@@ -796,10 +834,10 @@ const Soup={
     const bob=Math.sin(this.t*(this.boost?12.5:8.4))*(this.boost?.026:.016);
     const grad=clamp(-Math.atan(this.slope(this.prog))*0.72,-0.20,0.20);
     let target;
-    if(GYRO.on&&gyroRaw()!=null){
-      let g=gyroRaw()-gyroZero();
+    if(GYRO.on&&gyroVal()!=null){
+      let g=gyroVal()-(gyroZero()==null?0:gyroZero());
       if(Math.abs(g)<1.6)g=0;
-      const div=this.boost?25:50;
+      const div=this.boost?24:44;
       target=clamp(g/div,-1,1)*.44;
     }else if(this.dragTilt!=null){
       target=this.dragTilt*(this.boost?2:1);
@@ -825,8 +863,9 @@ const Soup={
     let pT=(traysN-1)/4;
     if(this.boost)pT+=.15;
     if(Math.abs(this.total)>0.045)pT+=.35;
-    if(GYRO.beta!=null&&GYRO.beta<-12)pT+=.35;
-    else if(GYRO.beta!=null&&GYRO.beta>12)pT-=.35;
+    const fb=gyroFB();
+    if(fb!=null&&fb<-12)pT+=.35;
+    else if(fb!=null&&fb>12)pT-=.35;
     this.pose=lerp(this.pose,clamp(pT,0,1),1-Math.pow(.06,dt));
     this.trayRot=this.total*0.9;
 
@@ -3071,7 +3110,7 @@ function loop(now){
 resize();
 toMenu();
 requestAnimationFrame(loop);
-window.__g={G,LEVELS,startLevel,toMenu,finishLevel,Soup,Curl,Kick,Slap,Fire,Hill};
+window.__g={G,LEVELS,startLevel,toMenu,finishLevel,Soup,Curl,Kick,Slap,Fire,Hill,GYRO,gyroQuad,gyroRaw,gyroFB};
 </script>
 </body>
 </html>
