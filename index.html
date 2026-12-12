@@ -1698,7 +1698,7 @@ const Curl={
     }
   },
   move(e){
-    if(GYRO.on)return;                       /* 有重力感应时，左右瞄准交给传感器 */
+    /* 方向始终由手指拖动选择（上下拖动调落点），力度交给重力感应 */
     if(this.phase==='aim'||this.phase==='hold'||this.phase==='power'){
       const rect=cv.getBoundingClientRect();
       const y=((e.clientY??0)-rect.top)/rect.height*Hh;
@@ -1708,24 +1708,16 @@ const Curl={
   },
   update(dt){
     if(this.phase==='aim'||this.phase==='hold'||this.phase==='power'){
-      if(GYRO.on&&gyroVal()!=null){
-        /* 左右倾斜瞄准（灵敏度调高：15° 满偏，带小死区防抖） */
-        const g0=gyroVal()-(gyroZero()==null?0:gyroZero());
-        const g=Math.abs(g0)<1.2?0:g0;
-        this.aimOff=clamp(g/15,-1,1);
-        this.ang=Math.PI-this.aimOff*.22;
-        /* 前后推 = 力量：推得越深、动作越快，力量越大 */
-        const fb=gyroFB();
-        if(fb!=null){
-          const df=this.holdFB0-fb;
-          const v=clamp((df-this._df0)/Math.max(dt,.01),-1,1);
-          this._df0=df;
-          const depth=clamp(Math.abs(df)/13,0,1);
-          const speed=clamp(Math.abs(v)/1.2,0,1);
-          /* 力度以前倾角度位置为主：端住角度就能稳住远近，快推只加一点速成 */
-          const tgt=clamp(depth*.9+speed*.1,0,1);
-          this.power+=(tgt-this.power)*clamp(dt*11,0,1);
-        }
+      /* 力度由重力感应：前后推得越深、动作越快，力量越大；方向走手指拖动 */
+      const fb=gyroFB();
+      if(fb!=null){
+        const df=this.holdFB0-fb;
+        const v=clamp((df-this._df0)/Math.max(dt,.01),-1,1);
+        this._df0=df;
+        const depth=clamp(Math.abs(df)/15,0,1);
+        const speed=clamp(Math.abs(v)/1.1,0,1);
+        const tgt=clamp(depth*.8+speed*.2,0,1);
+        this.power+=(tgt-this.power)*clamp(dt*13,0,1);
       }else if(this.phase!=='aim'){
         this.power+=this.pdir*dt*.95;
         if(this.power>1){this.power=1;this.pdir=-1;}
@@ -1906,7 +1898,7 @@ const Curl={
     // 顶部说明（纸片条）
     paperFill(22,8,340,56,'#faf3e3',PAL.ink,1.4,3);
     txt('把购物车推进红心',38,30,15,PAL.ink,'left','700',2);
-    txt(GYRO.on?'按住前推蓄力 · 左右倾斜调落点':'按住蓄力 · 上下拖动调落点',38,50,11,PAL.ink2,'left','400',1);
+    txt('前推蓄力 · 上下拖动调落点',38,50,11,PAL.ink2,'left','400',1);
   }
 };
 const c_rad=()=>34;
