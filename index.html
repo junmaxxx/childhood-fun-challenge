@@ -552,16 +552,16 @@ function initGyro(){
 
 const PASS=0.5;             // 剩汤 50% 以上才算过这一关
 const STAGES=[
-  {n:1, len:1500, amp:0,  wave:.0020, style:'flat',  hz:[]},
-  {n:2, len:1650, amp:16, wave:.0022, style:'roll',  hz:[]},
-  {n:3, len:1750, amp:26, wave:.0024, style:'roll',  hz:[]},
-  {n:4, len:1850, amp:40, wave:.0024, style:'hill',  hz:['dog']},
-  {n:5, len:1950, amp:52, wave:.0026, style:'hill',  hz:['dog','bird']},
-  {n:6, len:2050, amp:56, wave:.0026, style:'stair', hz:['dog','bird']},
-  {n:7, len:2150, amp:76, wave:.0031, style:'hill',  hz:['cat','bird']},
-  {n:8, len:2200, amp:46, wave:.0025, style:'bridge',hz:['dog','cat']},
-  {n:9, len:2300, amp:84, wave:.0030, style:'stair', hz:['bird','cat','dog']},
-  {n:10,len:2500, amp:80, wave:.0034, style:'beam',  hz:['dog','bird','cat']}
+  {n:1, len:1300, amp:0,  wave:.0020, style:'flat',  hz:[]},
+  {n:2, len:1500, amp:16, wave:.0022, style:'roll',  hz:[]},
+  {n:3, len:1750, amp:26, wave:.0024, style:'stair', hz:[]},
+  {n:4, len:1950, amp:40, wave:.0024, style:'hill',  hz:['dog']},
+  {n:5, len:2200, amp:52, wave:.0026, style:'hill',  hz:['dog','bird']},
+  {n:6, len:2400, amp:56, wave:.0026, style:'stair', hz:['dog','bird']},
+  {n:7, len:2600, amp:76, wave:.0031, style:'hill',  hz:['cat','bird']},
+  {n:8, len:2500, amp:46, wave:.0025, style:'bridge',hz:['dog','cat']},
+  {n:9, len:2900, amp:84, wave:.0030, style:'stair', hz:['bird','cat','dog']},
+  {n:10,len:3200, amp:80, wave:.0034, style:'beam',  hz:['dog','bird','cat']}
 ];
 const Soup={
   init(){
@@ -596,9 +596,9 @@ const Soup={
     this.drops=[];this.phase='walk';
     this.r=rnd(700+i*97);
     this.dog=null;this.bird=null;this.cat=null;
-    this.birdCD=this.hz.includes('bird')?3.4:1e9;
-    this.catCD=this.hz.includes('cat')?4.2:1e9;
-    if(this.hz.includes('dog'))this.dog={gap:300,t:0,bite:0};
+    this.birdCD=this.hz.includes('bird')?2.6:1e9;
+    this.catCD=this.hz.includes('cat')?3.0:1e9;
+    if(this.hz.includes('dog'))this.dog={gap:240,t:0,bite:0};
     this.evIdx=0;this.intro=1.4;
     this.warn='';this.warnT=0;
     this.btn={back:false,fwd:false,run:false};
@@ -618,9 +618,9 @@ const Soup={
   H(u){
     const a=this.amp, w=this.wave||.0022;
     if(this.style==='stair'){
-      const f=u/78, k=Math.floor(f), t=clamp((f-k-.58)/.42,0,1), e=t*t*(3-2*t);
-      const A=a*.62*Math.sin(k*1.15), B=a*.62*Math.sin((k+1)*1.15);
-      return A+(B-A)*e;
+      const STEP=90, k=Math.floor(u/STEP);
+      const rise=Math.sin(Math.PI*clamp(u/this.len,0,1));
+      return this.amp*.72*rise*Math.sin(k*.9);
     }
     if(this.style==='bridge')return a*(.55*Math.sin(u*w*.8)+.45*Math.sin(u*w*2.1+.7))*.8;
     if(this.style==='beam')return a*.45*Math.sin(u*w*.9)+a*.18*Math.sin(u*w*2.3+.9);
@@ -769,14 +769,16 @@ const Soup={
 
     /* ---- 狗追 ---- */
     if(this.dog){
-      const dogSpd=238;
-      this.dog.gap+= (dogSpd-spd)*dt;
+      const dogSpd=286;
+      this.dog.gap+= (spd-dogSpd)*dt;
       this.dog.t+=dt;
       if(this.dog.gap<0){
-        this.dog.gap=90;this.dog.bite=1;
-        this.shake=.6;this.tiltV+=(this.r()>.5?1:-1)*1.8;
+        this.dog.gap=110;this.dog.bite=1;
+        this.shake=.85;this.tiltV+=(this.r()>.5?1:-1)*3.2;
+        const idx=Math.floor(this.r()*this.liqs.length);
+        this.liqs[idx]=Math.max(0,this.liqs[idx]-0.06);
         sfx.bark();
-        this.say('被狗撞了！');
+        this.say('被狗撞了，汤都晃出来！');
       }
       this.dog.bite=Math.max(0,(this.dog.bite||0)-dt*1.4);
       if(this.dog.gap>420)this.dog.gap=420;
@@ -800,14 +802,14 @@ const Soup={
             if(this.boost){this.say('鸟扑空了');}
             else{
               const idx=b.target%this.bowlList.length;
-              this.liqs[idx]=Math.max(0,this.liqs[idx]-0.12);
+              this.liqs[idx]=Math.max(0,this.liqs[idx]-0.15);
               this.say('鸟偷吃了一口');sfx.peck();
             }
             b.phase='up';b.t=0;
           }
         }else{
           b.y-=190*dt;b.x+=120*dt;
-          if(b.y<-60){this.bird=null;this.birdCD=3.0+this.r()*1.8;}
+          if(b.y<-60){this.bird=null;this.birdCD=2.4+this.r()*1.6;}
         }
       }
     }
@@ -817,15 +819,20 @@ const Soup={
       if(!this.cat&&this.catCD<=0)this.cat={x:W+40,y:0,t:0,hit:false};
       if(this.cat){
         const c=this.cat;c.t+=dt;
-        c.x-=210*dt;
+        c.x-=260*dt;
         c.y=this.GY(this.prog+(c.x-this.sx));
         if(!c.hit&&Math.abs(c.x-this.sx)<34){
           if(this.boost){
             c.hit=true;this.shake=.5;this.tiltV+=(this.r()>.5?1:-1)*1.5;
             this.say('撞到猫了！');sfx.bump();
-          }else{this.say('猫跑过去了');}
+          }else{
+            c.hit=true;this.shake=.55;this.tiltV+=(this.r()>.5?1:-1)*2.4;
+            const idx=Math.floor(this.r()*this.liqs.length);
+            this.liqs[idx]=Math.max(0,this.liqs[idx]-0.08);
+            this.say('猫挠了托盘！');sfx.bump();
+          }
         }
-        if(c.x<-60){this.cat=null;this.catCD=4.2+this.r()*2.2;}
+        if(c.x<-60){this.cat=null;this.catCD=3.0+this.r()*1.8;}
       }
     }
     /* ---- 地形事件（桥/独木桥/楼梯）---- */
@@ -1071,14 +1078,30 @@ const Soup={
       }
       ctx.restore();
     }else{
+      const roadY=(x)=>{const u=this.prog+(x-this.sx);return this.style==='stair'?this.GY(Math.floor(u/90)*90):this.GY(u);};
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(-20,Hh+20);
-      for(let x=-20;x<=W+20;x+=10)ctx.lineTo(x,this.GY(this.prog+(x-this.sx)));
+      for(let x=-20;x<=W+20;x+=10)ctx.lineTo(x,roadY(x));
       ctx.lineTo(W+20,Hh+20);ctx.closePath();
       ctx.fillStyle='#bbaa86';ctx.fill();
       ctx.strokeStyle='#9d8c69';ctx.lineWidth=3;ctx.stroke();
       ctx.restore();
+      if(this.style==='stair'){
+        /* 台阶踢面与踏面描边，让楼梯一眼能看出来 */
+        ctx.save();
+        ctx.strokeStyle='rgba(96,80,54,.55)';ctx.lineWidth=2.4;
+        const STEP=90;
+        for(let x=-20;x<=W+20;x+=10){
+          const u=this.prog+(x-this.sx), k=Math.floor(u/STEP);
+          const u2=this.prog+(x+10-this.sx), k2=Math.floor(u2/STEP);
+          if(k!==k2){
+            const y1=this.GY(k*STEP), y2=this.GY(k2*STEP);
+            ctx.beginPath();ctx.moveTo(x+5,y1);ctx.lineTo(x+5,y2);ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
       fiber(0,300,W,Hh-300,.35);
     }
     // 桥栏（吊桥才有；独木桥只靠平衡）
@@ -1126,7 +1149,7 @@ const Soup={
     if(!isBr){
       ctx.save();ctx.strokeStyle='rgba(250,243,227,.5)';ctx.lineWidth=5;ctx.setLineDash([26,26]);
       ctx.beginPath();
-      for(let x=-20;x<=W+20;x+=12){const y=this.GY(this.prog+(x-this.sx));if(x===-20)ctx.moveTo(x,y+54);else ctx.lineTo(x,y+54);}
+      for(let x=-20;x<=W+20;x+=12){const u=this.prog+(x-this.sx);const yy=this.style==='stair'?this.GY(Math.floor(u/90)*90):this.GY(u);if(x===-20)ctx.moveTo(x,yy+54);else ctx.lineTo(x,yy+54);}
       ctx.stroke();ctx.restore();
     }
 
