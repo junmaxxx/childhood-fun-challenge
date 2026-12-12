@@ -272,6 +272,7 @@ const LEVELS=[
   {id:'slap',name:'打纸方',sub:'课间十分钟锦标赛',hint:'按住蓄力，松手拍地掀翻它',ctrl:'按住→松手',ready:true},
   {id:'fire',name:'放爆竹',sub:'村里春节限定',hint:'引线烧完前，用铁锅扣住它',ctrl:'拖动铁锅',ready:true},
   {id:'hill',name:'无动力车下坡',sub:'后山土路公开赛',hint:'没有发动机，只有刹车和重力',ctrl:'按住刹车',ready:true},
+  {id:'brawl',name:'吊瓶格斗',sub:'巷口啤酒瓶擂台赛',hint:'左右倾斜手机，把对手的瓶子撞碎',ctrl:'重力感应 · 左右',ready:true},
   {id:'cheese',name:'滚奶酪',sub:'格洛斯特郡滚奶酪节',hint:'跟着奶酪滚下坡，别被甩开',ctrl:'待做',ready:false},
   {id:'toe',name:'脚趾摔跤',sub:'国际脚趾角力联合会',hint:'只用脚趾，把对方掰过去',ctrl:'待做',ready:false},
   {id:'grape',name:'抛吃葡萄',sub:'口腔运动协会认证',hint:'抛得准，接得稳',ctrl:'待做',ready:false}
@@ -2190,6 +2191,42 @@ function drawCardArt(id,x,y,w,h,t){
       ctx.lineTo(8+Math.cos(a)*42,18+Math.sin(a)*42);ctx.stroke();
     }
     ctx.restore();
+  }else if(id==='brawl'){
+    ctx.save();ctx.translate(cx,cy+4);
+    /* 木箱围栏 */
+    ctx.beginPath();
+    for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;
+      const x=Math.cos(a)*58,y=24+Math.sin(a)*17;
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+    ctx.closePath();
+    ctx.fillStyle='#e2d3b0';ctx.fill();ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.8;ctx.stroke();
+    /* 横梁 */
+    ctx.strokeStyle='#8c8578';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(-52,-46);ctx.lineTo(52,-46);ctx.stroke();
+    /* 两个吊瓶 */
+    const btl=(bx,th,col,cap)=>{
+      ctx.save();ctx.translate(bx,-46);ctx.rotate(th);
+      ctx.strokeStyle='rgba(43,52,64,.5)';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,26);ctx.stroke();
+      ctx.translate(0,26);
+      ctx.beginPath();
+      ctx.moveTo(-4,0);ctx.lineTo(-4,8);ctx.quadraticCurveTo(-11,14,-11,26);
+      ctx.lineTo(-11,40);ctx.quadraticCurveTo(-11,47,0,47);
+      ctx.quadraticCurveTo(11,47,11,40);ctx.lineTo(11,26);
+      ctx.quadraticCurveTo(11,14,4,8);ctx.lineTo(4,0);ctx.closePath();
+      ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;ctx.stroke();
+      ctx.fillStyle='#f8f5e9';ctx.fillRect(-8,26,16,12);
+      ctx.fillStyle=cap;ctx.fillRect(-4.5,-1,9,6);
+      ctx.restore();
+    };
+    btl(-22,.30,'#8a4b32','#6d3a25');
+    btl(20,-.34,'#4d7a4a','#356035');
+    /* 碰撞星 */
+    ctx.strokeStyle=PAL.red;ctx.lineWidth=1.8;
+    for(let i=0;i<3;i++){const a=-Math.PI*.5+i*.6;
+      ctx.beginPath();ctx.moveTo(Math.cos(a)*14,-18+Math.sin(a)*14);
+      ctx.lineTo(Math.cos(a)*24,-18+Math.sin(a)*24);ctx.stroke();}
+    ctx.restore();
   }else if(id==='hill'){
     ctx.save();ctx.translate(cx,cy+6);
     // 坡
@@ -3283,10 +3320,362 @@ function drawResult(){
 }
 
 /* ============================================================
+   关卡七：吊瓶格斗（啤酒格斗赛）
+   ============================================================ */
+const BRAWL_MATCHES=[
+  {name:'小组赛',opp:'雪花',col:'#9aa7b8',cap:'#7c889a',sA:.55,sW:2.4,L:.32},
+  {name:'半决赛',opp:'百威',col:'#a8623f',cap:'#7d4529',sA:.65,sW:2.7,L:.31},
+  {name:'决赛',opp:'1664',col:'#3f6f9c',cap:'#2c5273',sA:.75,sW:3.0,L:.30},
+  {name:'卫冕战',opp:'青岛',col:'#4d7a4a',cap:'#356035',sA:.85,sW:3.3,L:.29}
+];
+const Brawl={
+  init(){
+    ensureAudio();
+    this.t=0;this.match=0;this.wins=0;this.msg=null;this.spk=[];
+    this.shake=0;this.flash=0;this._tutT=0;this.hint=3.4;
+    this.fbTilt=0;this.fbOn=false;
+    this.setupMatch();
+  },
+  setupMatch(){
+    const cfg=BRAWL_MATCHES[this.match];
+    this.cfg=cfg;this.L=Hh*cfg.L;
+    this.beamY=Hh*.10;
+    this.px=W*.5;
+    const A0=.42;
+    this.you={px:this.px,py:this.beamY,rest:-A0,th:0,om:0,r:26,col:'#4d7a4a',cap:'#c0392b',side:'你'};
+    this.opp={px:this.px,py:this.beamY,rest:A0,th:0,om:0,r:26,col:cfg.col,cap:cfg.cap,side:cfg.opp};
+    this.hits=[0,0];this.mom=0;this.timer=0;this.timeMax=30;this.hitCd=0;this.ex=0;
+    this.sAng=0;this.sOm=0;this.st=0;
+    this.phase='ready';this.phaseT=0;this.koWinner=null;this.winLabel=null;
+  },
+  press(e){
+    this.fbOn=true;
+    if(e&&e.clientX!=null){const r=cv.getBoundingClientRect();
+      this.fbTilt=clamp(((e.clientX-r.left)/r.width-.5)/.30,-1,1);}
+    return true;
+  },
+  move(e){
+    if(!this.fbOn)return;
+    if(e&&e.clientX!=null){const r=cv.getBoundingClientRect();
+      this.fbTilt=clamp(((e.clientX-r.left)/r.width-.5)/.30,-1,1);}
+  },
+  release(){this.fbOn=false;this.fbTilt=0;},
+  input(){
+    if(GYRO.on&&gyroVal()!=null){
+      const g0=gyroVal()-(gyroZero()==null?0:gyroZero());
+      const d=Math.abs(g0)<1.6?0:g0;
+      return clamp(-d/11,-1,1);           /* 往哪边倾，就把吊瓶往哪边推 */
+    }
+    return this.fbOn?this.fbTilt:0;
+  },
+  ang(f){return (f.rest||0)+f.th;},
+  need(){return 4.2+this.match*.9;},
+  bodyPt(f){
+    const L=this.L,a=this.ang(f);
+    const tx=f.px+Math.sin(a)*L, ty=f.py+Math.cos(a)*L;
+    return {x:tx+Math.sin(a)*46,y:ty+Math.cos(a)*46,tx,ty,ang:a};
+  },
+  velPt(f){
+    const L=this.L,a=this.ang(f);
+    return {x:f.om*L*Math.cos(a),y:-f.om*L*Math.sin(a),a};
+  },
+  step(f,u,damp,dt){
+    const G=3800,L=this.L,a=this.ang(f);
+    f.om+=(-(G/L)*Math.sin(a)-damp*f.om+u*(5200/L)*Math.cos(a))*dt;
+    f.om=clamp(f.om,-6.2,6.2);
+    f.th+=f.om*dt;
+    f.th=clamp(f.th,-1.15,1.15);
+    if(Math.abs(f.th)>=1.15)f.om*=.4;
+  },
+  /* 对手：脚本化的机械摆动（可预测的节奏，靠时机对撞） */
+  scriptOpp(dt){
+    const cfg=this.cfg,o=this.opp;
+    const swing=cfg.sA*(.5+.5*Math.sin(this.st*cfg.sW));
+    o.th=(o.rest-swing)-o.rest;
+    o.om=-cfg.sA*.5*cfg.sW*Math.cos(this.st*cfg.sW);
+    o.om=clamp(o.om,-6.2,6.2);
+  },
+  hitTest(dt){
+    if(this.t<(this.hitCd||0))return;
+    const a=this.bodyPt(this.you),b=this.bodyPt(this.opp);
+    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),R=this.you.r+this.opp.r;
+    if(d>R||d<=0)return;
+    const nx=dx/d,ny=dy/d;
+    const va=this.velPt(this.you),vb=this.velPt(this.opp);
+    const tYou=Math.max(0,va.x*nx+va.y*ny);
+    const tOpp=Math.max(0,-(vb.x*nx+vb.y*ny));
+    /* 你的瓶子被撞开 */
+    const vn=(va.x-vb.x)*nx+(va.y-vb.y)*ny;
+    if(vn>0){
+      const e=.58,j=(1+e)*vn,vx=va.x-j*nx,vy=va.y-j*ny,ay=this.ang(this.you);
+      this.you.om=clamp((vx*Math.cos(ay)-vy*Math.sin(ay))/this.L,-6.2,6.2);
+    }
+    /* 分开，避免穿插 */
+    const sep=Math.min(.62,(R-d+.6)/this.L);
+    this.you.th-=Math.sign(nx)*sep;
+    this.hitCd=this.t+.42;
+    if(tYou+tOpp<150)return;
+    const diff=clamp((tYou-tOpp)/700,-.85,.85);
+    this.mom=clamp(this.mom+diff,-14,14);
+    this.ex=diff>=0?1:-1;
+    this.shake=Math.min(16,Math.abs(tYou-tOpp)*.018+4);this.flash=.28;
+    noise(.10,.12,900+Math.random()*400);blip(diff>=0?540:240,.10,'square',.07);
+    for(let i=0;i<8;i++){
+      const ang=Math.random()*6.28,spd=70+Math.random()*170;
+      this.spk.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd-40,a:1,r:1.6+Math.random()*2.2});
+    }
+    if(diff>0){this.hits[0]++;this.msg='撞上了！';}
+    else{this.hits[1]++;this.msg='被撞了一下';}
+    if(this.mom>=this.need())this.ko(0,'连撞到底 · 打爆');
+    else if(this.mom<=-this.need())this.ko(1,'瓶子被撞裂');
+  },
+  ko(who,why,tie){
+    if(this.phase==='ko')return;
+    this.phase='ko';this.phaseT=0;this.koWinner=who;this.tie=!!tie;
+    this.winLabel=why;
+    this.flash=.6;this.shake=16;
+    noise(.35,.5,420);blip(who===0?880:160,.3,'triangle',.12);
+  },
+  update(dt){
+    this.t+=dt;
+    if(this.hint>0)this.hint-=dt;
+    if(this.shake>0)this.shake=Math.max(0,this.shake-dt*26);
+    if(this.flash>0)this.flash=Math.max(0,this.flash-dt*2.2);
+    this.spk=this.spk.filter(p=>{p.a-=dt*1.5;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=420*dt;return p.a>0;});
+
+    if(this.phase==='ready'){
+      this.phaseT+=dt;this._tutT+=dt;
+      if(this.phaseT>2.0){this.phase='fight';this.phaseT=0;blip(660,.16,'triangle',.09);}
+      return;
+    }
+    if(this.phase==='ko'){
+      this.phaseT+=dt;
+      if(this.phaseT>1.6){
+        if(this.koWinner===0){
+          if(!this.tie)this.wins++;
+          if(this.match+1<BRAWL_MATCHES.length){
+            this.match++;this.setupMatch();
+            toast(`${this.cfg.name} 拿下 · 下一场 ${this.cfg.opp}`,'#4d7a4a');
+          }else{
+            finishLevel('brawl',this.wins*25,this.wins>=4?'全胜封王':'守住了擂台',
+              `四场打完，${this.wins} 次把对手的瓶子打爆`);
+          }
+        }else{
+          const sc=this.wins*25;
+          const lb=this.wins>=2?'止步决赛':this.wins>=1?'打进四强':'首轮出局';
+          finishLevel('brawl',sc,lb,`赢 ${this.wins} 场，最后被 ${this.cfg.opp} 打爆了瓶子`);
+        }
+      }
+      return;
+    }
+    if(this.phase!=='fight')return;
+
+    this.timer+=dt;this.st+=dt;
+    const u=this.input();
+    this.step(this.you,u,1.15,dt);
+    this.scriptOpp(dt);
+    this.hitTest(dt);
+    if(this.phase!=='fight')return;
+
+    /* 撞中三次 = 瓶子被打爆；时间到比点数 */
+    if(this.timer>this.timeMax){
+      if(this.mom>.4)this.ko(0,'时间到 · 压住对手');
+      else if(this.mom<-.4)this.ko(1,'时间到 · 被压住');
+      else this.ko(0,'时间到 · 僵持守平',true);
+    }
+  },
+  draw(t){
+    const W2=W/2;
+    ctx.save();
+    if(this.shake>0)ctx.translate((Math.random()-.5)*this.shake,(Math.random()-.5)*this.shake);
+    /* 底：小卖部门口的水泥地 */
+    ctx.fillStyle='#e6dfcb';ctx.fillRect(-30,-30,W+60,Hh+60);
+    ctx.fillStyle='#d9d0b6';ctx.fillRect(-30,-30,W+60,Hh*.46);
+    grain(-30,-30,W+60,Hh+60,.5);
+    ctx.save();ctx.strokeStyle='rgba(43,52,64,.07)';ctx.lineWidth=2;
+    for(let i=0;i<14;i++){const y=20+i*44;
+      ctx.beginPath();ctx.moveTo(-20,y);ctx.lineTo(W+20,y);ctx.stroke();}
+    ctx.restore();
+    ctx.save();ctx.strokeStyle='rgba(43,52,64,.10)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(-20,Hh*.46);ctx.lineTo(W+20,Hh*.46);ctx.stroke();ctx.restore();
+
+    /* 八角笼：木箱围栏（俯视偏侧） */
+    const cx=W/2,cy=Hh*.745,rx=W*.335,ry=Hh*.138;
+    const oct=(ox,oy,rxx,ryy)=>{ctx.beginPath();
+      for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;
+        const x=ox+Math.cos(a)*rxx,y=oy+Math.sin(a)*ryy;
+        i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();};
+    ctx.save();
+    ctx.fillStyle='rgba(43,52,64,.10)';oct(cx+8,cy+10,rx,ry);ctx.fill();
+    oct(cx,cy,rx,ry);ctx.fillStyle='#e2d3b0';ctx.fill();
+    ctx.strokeStyle=PAL.ink;ctx.lineWidth=3;ctx.stroke();
+    oct(cx,cy,rx*.90,ry*.86);ctx.strokeStyle='rgba(43,52,64,.35)';ctx.lineWidth=1.6;ctx.stroke();
+    /* 木板纹 */
+    ctx.save();ctx.clip();ctx.strokeStyle='rgba(120,100,70,.30)';ctx.lineWidth=1.2;
+    for(let i=-6;i<=6;i++){ctx.beginPath();ctx.moveTo(cx+i*rx*.16,cy-ry);ctx.lineTo(cx+i*rx*.16,cy+ry);ctx.stroke();}
+    ctx.restore();
+    /* 立柱 */
+    for(let i=0;i<8;i++){
+      const a=Math.PI/8+i*Math.PI/4;
+      const x=cx+Math.cos(a)*rx,y=cy+Math.sin(a)*ry;
+      ctx.fillStyle='#c9ae82';ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.ellipse(x,y-8,7,10,0,0,7);ctx.fill();ctx.stroke();
+    }
+    ctx.restore();
+    txt('B  F  C',cx,cy+ry*.42,20,'rgba(43,52,64,.16)','center','700',4);
+    txt('吊瓶格斗赛',cx,cy+ry*.42+20,11,'rgba(43,52,64,.18)','center','400',3);
+
+    /* 顶部木横梁 */
+    const halfBeam=Math.min(W*.20,190);
+    const bL=this.px-halfBeam,bR=this.px+halfBeam,by=this.beamY-16;
+    ctx.save();ctx.fillStyle='rgba(43,52,64,.16)';
+    rrect(bL+5,by+6,bR-bL,17,2);ctx.fill();
+    rrect(bL,by,bR-bL,17,2);ctx.fillStyle='#d8c19a';ctx.fill();
+    ctx.strokeStyle=PAL.ink;ctx.lineWidth=2;ctx.stroke();
+    ctx.strokeStyle='rgba(120,100,70,.45)';ctx.lineWidth=1.1;
+    for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(bL+6,by+i*4.2);ctx.lineTo(bR-6,by+i*4.2);ctx.stroke();}
+    ctx.restore();
+    /* 吊点 */
+    [this.you,this.opp].forEach(f=>{
+      ctx.save();ctx.fillStyle='#2b3440';
+      ctx.beginPath();ctx.arc(f.px,f.py,3.4,0,7);ctx.fill();ctx.restore();
+    });
+    /* 吊点旁的挂钩帽 */
+    ctx.save();ctx.fillStyle='#c9ae82';ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;
+    rrect(this.px-9,this.beamY-22,18,9,2);ctx.fill();ctx.stroke();ctx.restore();
+
+    /* 吊线 + 瓶 */
+    const drawF=(f,main)=>{
+      const p=this.bodyPt(f);
+      ctx.save();
+      ctx.strokeStyle='rgba(43,52,64,.55)';ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(f.px,f.py);ctx.lineTo(p.tx,p.ty);ctx.stroke();
+      ctx.restore();
+      drawBottle(p.tx,p.ty,p.ang,f.col,f.cap,main);
+    };
+    drawF(this.opp,false);
+    drawF(this.you,true);
+
+    /* 火花 */
+    for(const s of this.spk){
+      ctx.save();ctx.globalAlpha=Math.max(0,s.a);ctx.fillStyle=PAL.gold;
+      ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();ctx.restore();
+    }
+
+    /* 命中特效 */
+    if(this.flash>0){ctx.save();ctx.globalAlpha=this.flash*.5;ctx.fillStyle='#fff6cf';
+      ctx.fillRect(-30,-30,W+60,Hh+60);ctx.restore();}
+    ctx.restore();
+
+    /* HUD */
+    txt(`第 ${this.match+1} / ${BRAWL_MATCHES.length} 场`,W-24,30,13,PAL.ink2,'right','700',1);
+    txt(`${this.cfg.name} · ${this.cfg.opp}`,W-24,50,11,PAL.ink2,'right','400',0);
+    /* 命中点 */
+    const pips=(x,y,n,col)=>{
+      for(let i=0;i<3;i++){
+        ctx.save();ctx.beginPath();ctx.arc(x+i*18,y,5.4,0,7);
+        if(i<n){ctx.fillStyle=col;ctx.fill();}
+        ctx.strokeStyle='rgba(43,52,64,.5)';ctx.lineWidth=1.3;ctx.stroke();ctx.restore();
+      }
+    };
+    /* 拉锯条：压过中线就推向对手 */
+    const need=this.need(),bw=W*.30,bx=W/2-bw/2,byB=Hh-68;
+    ctx.save();
+    rrect(bx,byB,bw,13,6.5);ctx.fillStyle='rgba(43,52,64,.13)';ctx.fill();
+    ctx.strokeStyle='rgba(43,52,64,.34)';ctx.lineWidth=1.3;ctx.stroke();
+    const mid=bx+bw/2,rr=clamp(this.mom/need,-1,1);
+    if(rr>0){rrect(mid,byB,bw/2*rr,13,6.5);ctx.fillStyle='#4d7a4a';ctx.fill();}
+    else if(rr<0){rrect(mid+bw/2*rr,byB,bw/2*-rr,13,6.5);ctx.fillStyle='#c0392b';ctx.fill();}
+    ctx.beginPath();ctx.moveTo(mid,byB-4);ctx.lineTo(mid,byB+17);
+    ctx.strokeStyle='rgba(43,52,64,.55)';ctx.lineWidth=1.6;ctx.stroke();
+    ctx.restore();
+    txt('你',bx-10,byB+11,12,'#4d7a4a','right','700',1);
+    txt(this.cfg.opp,bx+bw+10,byB+11,12,PAL.red,'left','700',1);
+    /* 计时条 */
+    const tw=W*.30,barY=Hh-42;
+    ctx.save();
+    rrect(W/2-tw/2,barY,tw,9,4.5);ctx.fillStyle='rgba(43,52,64,.14)';ctx.fill();
+    rrect(W/2-tw/2,barY,tw*clamp(1-this.timer/this.timeMax,0,1),9,4.5);
+    ctx.fillStyle=this.timer>this.timeMax*.75?PAL.red:PAL.gold;ctx.fill();
+    ctx.restore();
+    /* 倾斜指示 */
+    const uu=this.input();
+    const ix=W/2,iy=Hh-30;
+    ctx.save();
+    ctx.strokeStyle='rgba(43,52,64,.30)';ctx.lineWidth=1.4;
+    ctx.beginPath();ctx.moveTo(ix-46,iy);ctx.lineTo(ix+46,iy);ctx.stroke();
+    ctx.fillStyle=uu===0?'rgba(43,52,64,.28)':(uu<0?PAL.blue:'#a8623f');
+    ctx.beginPath();ctx.arc(ix+uu*42,iy,7,0,7);ctx.fill();
+    ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.3;ctx.stroke();
+    ctx.restore();
+
+    /* 顶部说明 */
+    paperFill(22,8,330,56,'#faf3e3',PAL.ink,1.4,3);
+    txt('把对手的瓶子撞爆',38,30,14,PAL.ink,'left','700',1.5);
+    txt('左右倾斜手机 · 荡起来撞对手',38,50,11,PAL.ink2,'left','400',1);
+
+    /* 开局指引 */
+    if(this.match===0&&this.hits[0]===0&&this._tutT<9){
+      const a=this._tutT>7?Math.max(0,(9-this._tutT)/2):1;
+      const bw=346,bh=132,bx=W/2-bw/2,by=Hh*.20;
+      ctx.save();ctx.globalAlpha=a;
+      paperFill(bx,by,bw,bh,'#fdfbf3',PAL.ink,1.6,4);
+      txt('怎么玩',W/2,by+27,15,PAL.ink,'center','700',2);
+      txt('① 左右倾斜手机，把吊瓶荡起来（像荡秋千）',bx+22,by+58,12,PAL.ink2,'left','400',0);
+      txt('② 荡到最快时撞过去，下面那条拉锯会往对手推',bx+22,by+86,12,PAL.ink2,'left','400',0);
+      txt('③ 一直顶着对手，把拉锯压到底就算打爆',bx+22,by+114,12,PAL.ink2,'left','400',0);
+      ctx.restore();
+    }
+    /* 开局/结算字 */
+    if(this.phase==='ready'){
+      const n=Math.ceil(2.0-this.phaseT);
+      txt(n>0?String(n):'开始！',W/2,Hh*.52,n>0?64:44,PAL.red,'center','700',3);
+    }
+    if(this.phase==='ko'){
+      txt(this.koWinner===0?(this.tie?'僵持':'K.O.！'):'瓶碎了',W/2,Hh*.44,52,this.koWinner===0?PAL.green:PAL.red,'center','700',4);
+      txt((this.koWinner===0?'你':this.cfg.opp)+' · '+this.winLabel,W/2,Hh*.44+42,15,PAL.ink,'center','700',1);
+    }
+    if(this.msg){
+      const mw=ctx.measureText?128:128;
+      paperFill(W/2-mw/2,Hh*.285,mw,30,'#faf3e3',PAL.ink,1.3,3);
+      txt(this.msg,W/2,Hh*.285+21,14,this.ex>0?PAL.green:PAL.red,'center','700',1);
+    }
+  }
+};
+function drawBottle(x,y,th,col,cap,main){
+  ctx.save();ctx.translate(x,y);ctx.rotate(th);
+  /* 瓶身 */
+  ctx.beginPath();
+  ctx.moveTo(-6,8);ctx.lineTo(-6,24);
+  ctx.quadraticCurveTo(-20,34,-20,56);
+  ctx.lineTo(-20,82);ctx.quadraticCurveTo(-20,94,0,94);
+  ctx.quadraticCurveTo(20,94,20,82);
+  ctx.lineTo(20,56);ctx.quadraticCurveTo(20,34,6,24);ctx.lineTo(6,8);
+  ctx.closePath();
+  ctx.fillStyle=col;ctx.fill();
+  ctx.strokeStyle=PAL.ink;ctx.lineWidth=2;ctx.stroke();
+  /* 玻璃高光 */
+  ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#fff';
+  rrect(-13,46,6,34,3);ctx.fill();ctx.restore();
+  /* 标签 */
+  ctx.save();
+  rrect(-16,58,32,24,2);ctx.fillStyle='#f8f5e9';ctx.fill();
+  ctx.strokeStyle='rgba(43,52,64,.35)';ctx.lineWidth=1.1;ctx.stroke();
+  ctx.fillStyle=main?'#c0392b':'#2b3440';
+  ctx.font='700 9px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(main?'你':'BFC',0,70);
+  ctx.restore();
+  /* 瓶盖 */
+  rrect(-8,-2,16,11,2);ctx.fillStyle=cap;ctx.fill();
+  ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;ctx.stroke();
+  ctx.restore();
+}
+
+/* ============================================================
    场景控制与输入
    ============================================================ */
 let cur=null;
-const MOD={soup:Soup,curl:Curl,kick:Kick,slap:Slap,fire:Fire,hill:Hill};
+const MOD={soup:Soup,curl:Curl,kick:Kick,slap:Slap,fire:Fire,hill:Hill,brawl:Brawl};
 function startLevel(i){
   G.scene='play';G.levelIdx=i;
   const lv=LEVELS[i],mod=MOD[lv.id];
@@ -3439,7 +3828,7 @@ function loop(now){
 resize();
 toMenu();
 requestAnimationFrame(loop);
-window.__g={G,LEVELS,startLevel,toMenu,finishLevel,Soup,Curl,Kick,Slap,Fire,Hill,GYRO,gyroQuad,gyroRaw,gyroFB};
+window.__g={G,LEVELS,startLevel,toMenu,finishLevel,Soup,Curl,Kick,Slap,Fire,Hill,Brawl,GYRO,gyroQuad,gyroRaw,gyroFB};
 </script>
 </body>
 </html>
