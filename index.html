@@ -1720,10 +1720,11 @@ const Curl={
           const df=this.holdFB0-fb;
           const v=clamp((df-this._df0)/Math.max(dt,.01),-1,1);
           this._df0=df;
-          const depth=clamp(Math.abs(df)/15,0,1);
-          const speed=clamp(Math.abs(v)/1.1,0,1);
-          const tgt=clamp(depth*.8+speed*.2,0,1);
-          this.power+=(tgt-this.power)*clamp(dt*13,0,1);
+          const depth=clamp(Math.abs(df)/13,0,1);
+          const speed=clamp(Math.abs(v)/1.2,0,1);
+          /* 力度以前倾角度位置为主：端住角度就能稳住远近，快推只加一点速成 */
+          const tgt=clamp(depth*.9+speed*.1,0,1);
+          this.power+=(tgt-this.power)*clamp(dt*11,0,1);
         }
       }else if(this.phase!=='aim'){
         this.power+=this.pdir*dt*.95;
@@ -1742,33 +1743,68 @@ const Curl={
     c.vx*=fr;c.vy*=fr;
     c.rot+=c.spin*dt*Math.hypot(c.vx,c.vy)*.004;
     c.x+=c.vx*dt;c.y+=c.vy*dt;
-    // 边界
-    if(c.y<this.laneT){c.y=this.laneT;c.vy=Math.abs(c.vy)*.45;}
-    if(c.y>this.laneB){c.y=this.laneB;c.vy=-Math.abs(c.vy)*.45;}
+    // 主车上下墙体碰撞
+    if(c.y<this.laneT){c.y=this.laneT;c.vy=Math.abs(c.vy)*.5;}
+    if(c.y>this.laneB){c.y=this.laneB;c.vy=-Math.abs(c.vy)*.5;}
     if(c.x<this.target.x-150){
       /* 推过头：直接冲出停车场（跟冰壶滑出场外一个意思） */
       c.vx=c.vy=0;this.score=0;this.label='冲出停车场';this.dist=999;this.phase='done';
       finishLevel('curl',0,'冲出停车场','推太狠了，直接滑出场地');return;
     }
-    // 撞其他车
+    // 挡车移动 + 四周边界碰撞
+    const frS=Math.pow(.5,dt);
     for(const s of this.stones){
-      const dx=c.x-s.x,dy=c.y-s.y,d=Math.hypot(dx,dy);
-      if(d<c_rad()+s.r&&d>0){
-        const nx=dx/d,ny=dy/d;
-        const vn=c.vx*nx+c.vy*ny;
-        if(vn<0){
-          c.vx-=1.25*vn*nx;c.vy-=1.25*vn*ny;
-          s.vx+=vn*nx*1.0;s.vy+=vn*ny*1.0;
-        }
-        const push=(c_rad()+s.r-d);
-        c.x+=nx*push*.5;c.y+=ny*push*.5;
-        if(Math.abs(vn)>120)toast('撞车！','#3f6e8c');
-      }
       s.x+=s.vx*dt;s.y+=s.vy*dt;
-      s.vx*=Math.pow(.5,dt);s.vy*=Math.pow(.5,dt);
+      s.vx*=frS;s.vy*=frS;
+      if(s.y<this.laneT+s.r){s.y=this.laneT+s.r;s.vy=Math.abs(s.vy)*.5;}
+      if(s.y>this.laneB-s.r){s.y=this.laneB-s.r;s.vy=-Math.abs(s.vy)*.5;}
+      if(s.x<this.target.x-80){s.x=this.target.x-80;s.vx=Math.abs(s.vx)*.5;}
+      if(s.x>this.x0+24){s.x=this.x0+24;s.vx=-Math.abs(s.vx)*.5;}
     }
-    // 停住
-    if(Math.hypot(c.vx,c.vy)<15||this.timer>8.5){
+    // 主车 vs 挡车：可连续多次碰撞，分离 + 反弹（标准等质量弹性冲量）
+    for(const s of this.stones){
+      const dx=s.x-c.x,dy=s.y-c.y,d=Math.hypot(dx,dy),R=c_rad()+s.r;
+      if(d<R&&d>0){
+        const nx=dx/d,ny=dy/d,over=R-d;
+        c.x-=nx*over*.5;c.y-=ny*over*.5;
+        s.x+=nx*over*.5;s.y+=ny*over*.5;
+        const vn=(c.vx-s.vx)*nx+(c.vy-s.vy)*ny;
+        if(vn>0){
+          const e=.55,j=(1+e)*vn/2;
+          c.vx-=j*nx;c.vy-=j*ny;
+          s.vx+=j*nx;s.vy+=j*ny;
+          if(vn>120)toast('撞车！','#3f6e8c');
+        }
+      }
+    }
+    // 挡车互撞：被撞出去的车也能再撞到别的车
+    for(let i=0;i<this.stones.length;i++){
+      for(let j=i+1;j<this.stones.length;j++){
+        const a=this.stones[i],b=this.stones[j];
+        const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),R=a.r+b.r;
+        if(d<R&&d>0){
+          const nx=dx/d,ny=dy/d,over=R-d;
+          a.x-=nx*over*.5;a.y-=ny*over*.5;
+          b.x+=nx*over*.5;b.y+=ny*over*.5;
+          const vn=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny;
+          if(vn>0){
+            const e=.5,k=(1+e)*vn/2;
+            a.vx-=k*nx;a.vy-=k*ny;
+            b.vx+=k*nx;b.vy+=k*ny;
+          }
+        }
+      }
+    }
+    // 速度封顶，防止深重叠冲量把车打飞
+    const capSpd=560;
+    for(const v of [c,...this.stones]){
+      const sp=Math.hypot(v.vx,v.vy);
+      if(sp>capSpd){v.vx*=capSpd/sp;v.vy*=capSpd/sp;}
+    }
+    // 停住：主车和所有挡车都停稳才结算（被撞出去的车要继续滑到停）
+    let stoneSpd=0;
+    for(const s of this.stones)stoneSpd=Math.max(stoneSpd,Math.hypot(s.vx,s.vy));
+    if(Math.hypot(c.vx,c.vy)<15&&stoneSpd<15||this.timer>8.5){
       c.vx=c.vy=0;
       const d=Math.hypot(c.x-this.target.x,c.y-this.target.y);
       const [ri,rm,ro]=this.cfg.rings;
