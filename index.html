@@ -106,7 +106,8 @@ function resize(){
     /* 竖屏关卡：内容按 620×960 竖着画；系统若还停在横屏，就把整块内容转 90° 摆正 */
     W=620;Hh=960;
     let cw=vw,ch=vh;
-    if(vw>vh){
+    const touch=(navigator.maxTouchPoints||0)>0;
+    if(vw>vh&&touch){
       ROT90=true;
       rotEl.style.width=vh+'px';rotEl.style.height=vw+'px';
       rotEl.style.transform='translate(-50%,-50%) rotate(90deg)';
@@ -266,7 +267,7 @@ function seal(text,x,y,size=15,color=PAL.red,rot=-.12){
 /* ---------- 关卡表 ---------- */
 const LEVELS=[
   {id:'soup',name:'端面不洒',sub:'武汉边走边吃大赛',hint:'三碗面一路端到终点，别洒',ctrl:'重力感应',ready:true},
-  {id:'curl',name:'推车冰壶',sub:'超市停车场锦标赛',hint:'按住推车，前倾蓄力，松手甩出去',ctrl:'重力感应 · 前倾',ready:true},
+  {id:'curl',name:'推车冰壶',sub:'超市停车场锦标赛',hint:'按住推车，前倾蓄力，松手甩出去',ctrl:'重力感应 · 前倾',orient:'P',ready:true},
   {id:'kick',name:'踢毽子',sub:'巷口耐力赛',hint:'毽子往哪边飘，就用哪只脚',ctrl:'点左/右半屏',ready:true},
   {id:'slap',name:'打纸方',sub:'课间十分钟锦标赛',hint:'按住蓄力，松手拍地掀翻它',ctrl:'按住→松手',ready:true},
   {id:'fire',name:'放爆竹',sub:'村里春节限定',hint:'引线烧完前，用铁锅扣住它',ctrl:'拖动铁锅',ready:true},
@@ -1609,15 +1610,23 @@ const Curl={
   init(){
     this.phase='aim';
     this.power=0;this.pdir=1;this.ang=-Math.PI/2;
-    this.car={x:W/2,y:Hh-158,vx:0,vy:0,spin:0,rot:0};
+    this.y0=Hh-152;                       /* 起点贴近屏幕下沿，赛道一路拉到顶 */
+    this.car={x:W/2,y:this.y0,vx:0,vy:0,spin:0,rot:0};
+    this.target={x:W*.5,y:Hh*.175};
+    this.wallX=Math.max(66,W*.11);
+    this.topY=Hh*.10;
     this.stones=[];
     const r=rnd(77);
-    for(let i=0;i<4;i++){
-      this.stones.push({x:W*.5+(r()-.5)*260,y:250+r()*150,r:22,vx:0,vy:0,rot:r()*6});
+    const slots=[[.30,-.27],[.30,.29],[.47,-.20],[.47,.20],[.63,-.28],[.63,.27]];
+    for(const [fy,fx] of slots){
+      this.stones.push({
+        x:clamp(W*.5+fx*W+(r()-.5)*18,this.wallX+26,W-this.wallX-26),
+        y:Hh*fy+(r()-.5)*14,
+        r:26,vx:0,vy:0,rot:r()*6
+      });
     }
     this.score=null;this.t=0;this.timer=0;
     this.shot=0;
-    this.target={x:W*.5,y:230};
     this.holdFB0=0;this._df0=0;this.aimOff=0;
   },
   press(){
@@ -1632,7 +1641,7 @@ const Curl={
   release(){
     if(this.phase==='hold'||this.phase==='power'){
       const c=this.car;
-      const sp=lerp(120,600,clamp(this.power,0,1));
+      const sp=lerp(110,720,clamp(this.power,0,1));
       c.vx=Math.cos(this.ang)*sp;c.vy=Math.sin(this.ang)*sp;
       c.spin=(this.aimOff||0)*2;
       this.phase='slide';this.timer=0;
@@ -1678,14 +1687,18 @@ const Curl={
     this.timer+=dt;
     const c=this.car;
     // 摩擦
-    const fr=Math.pow(.30,dt);
+    const fr=Math.pow(.55,dt);
     c.vx*=fr;c.vy*=fr;
     c.rot+=c.spin*dt*Math.hypot(c.vx,c.vy)*.004;
     c.x+=c.vx*dt;c.y+=c.vy*dt;
     // 边界
-    if(c.x<80){c.x=80;c.vx=Math.abs(c.vx)*.55;}
-    if(c.x>W-80){c.x=W-80;c.vx=-Math.abs(c.vx)*.55;}
-    if(c.y<90){c.y=90;c.vy=Math.abs(c.vy)*.55;}
+    if(c.x<this.wallX){c.x=this.wallX;c.vx=Math.abs(c.vx)*.45;}
+    if(c.x>W-this.wallX){c.x=W-this.wallX;c.vx=-Math.abs(c.vx)*.45;}
+    if(c.y<this.topY-140){
+      /* 推过头：直接冲出停车场（跟冰壶滑出场外一个意思） */
+      c.vx=c.vy=0;this.score=0;this.label='冲出停车场';this.dist=999;this.phase='done';
+      finishLevel('curl',0,'冲出停车场','推太狠了，直接滑出场地');return;
+    }
     // 撞其他车
     for(const s of this.stones){
       const dx=c.x-s.x,dy=c.y-s.y,d=Math.hypot(dx,dy);
@@ -1693,8 +1706,8 @@ const Curl={
         const nx=dx/d,ny=dy/d;
         const vn=c.vx*nx+c.vy*ny;
         if(vn<0){
-          c.vx-=1.6*vn*nx;c.vy-=1.6*vn*ny;
-          s.vx+=vn*nx*.9;s.vy+=vn*ny*.9;
+          c.vx-=1.25*vn*nx;c.vy-=1.25*vn*ny;
+          s.vx+=vn*nx*1.0;s.vy+=vn*ny*1.0;
         }
         const push=(c_rad()+s.r-d);
         c.x+=nx*push*.5;c.y+=ny*push*.5;
@@ -1704,7 +1717,7 @@ const Curl={
       s.vx*=Math.pow(.5,dt);s.vy*=Math.pow(.5,dt);
     }
     // 停住
-    if(Math.hypot(c.vx,c.vy)<16||this.timer>6.5){
+    if(Math.hypot(c.vx,c.vy)<15||this.timer>8.5){
       c.vx=c.vy=0;
       const d=Math.hypot(c.x-this.target.x,c.y-this.target.y);
       let sc,label;
@@ -1719,52 +1732,68 @@ const Curl={
     }
   },
   draw(t){
-    // 停车场
+    const BX=this.wallX, BW=W-BX*2;
+    // 停车场（竖屏，整块铺满）
     ctx.fillStyle='#8e9490';ctx.fillRect(0,0,W,Hh);
     grain(0,0,W,Hh,.32);
     // 沥青质感
     ctx.save();
-    for(let i=0;i<70;i++){
+    for(let i=0;i<160;i++){
       const r=rnd(300+i);
       ctx.fillStyle=`rgba(255,255,255,${.02+r()*.03})`;
-      ctx.beginPath();ctx.arc(r()*W,r()*Hh,1+r()*2.4,0,7);ctx.fill();
+      ctx.beginPath();ctx.arc(r()*W,r()*Hh,1+r()*2.6,0,7);ctx.fill();
     }
     ctx.restore();
-    // 车位线
-    ctx.save();ctx.strokeStyle='rgba(250,245,230,.35)';ctx.lineWidth=3;
-    for(let i=0;i<7;i++){const x=70+i*140;
-      ctx.beginPath();ctx.moveTo(x,470);ctx.lineTo(x,600);ctx.stroke();}
-    ctx.beginPath();ctx.moveTo(40,470);ctx.lineTo(W-40,470);ctx.stroke();
+    // 两侧路缘
+    ctx.save();
+    ctx.strokeStyle='rgba(250,245,230,.20)';ctx.lineWidth=6;
+    ctx.beginPath();ctx.moveTo(BX-14,this.topY-18);ctx.lineTo(BX-14,Hh-6);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(W-BX+14,this.topY-18);ctx.lineTo(W-BX+14,Hh-6);ctx.stroke();
+    ctx.restore();
+    // 距离刻度：每 100px 一道，给“推多远”一个参照
+    ctx.save();
+    ctx.strokeStyle='rgba(250,245,230,.13)';ctx.lineWidth=2;ctx.setLineDash([10,14]);
+    for(let y=this.target.y+120;y<this.y0-40;y+=100){
+      ctx.beginPath();ctx.moveTo(BX+26,y);ctx.lineTo(W-BX-26,y);ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+    // 起推线
+    ctx.save();ctx.strokeStyle='rgba(250,245,230,.45)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(BX+18,this.y0+46);ctx.lineTo(W-BX-18,this.y0+46);ctx.stroke();
+    ctx.strokeStyle='rgba(250,245,230,.22)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(this.car.x-42,this.y0+40);ctx.lineTo(this.car.x-42,this.y0+52);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(this.car.x+42,this.y0+40);ctx.lineTo(this.car.x+42,this.y0+52);ctx.stroke();
     ctx.restore();
 
     // 靶圈
     const tg=this.target;
-    const rings=[[115,'rgba(250,245,230,.14)'],[70,'rgba(250,245,230,.18)'],[34,'rgba(200,85,61,.35)']];
+    const rings=[[115,'rgba(250,245,230,.10)'],[70,'rgba(250,245,230,.14)'],[34,'rgba(200,85,61,.40)']];
     rings.forEach(([r,col])=>{
       ctx.beginPath();ctx.arc(tg.x,tg.y,r,0,7);
       ctx.fillStyle=col;ctx.fill();
       ctx.strokeStyle='rgba(250,245,230,.55)';ctx.lineWidth=2;ctx.stroke();
     });
-    txt('靶',tg.x,tg.y,16,'rgba(250,245,230,.75)','center','700',2);
+    txt('靶',tg.x,tg.y,16,'rgba(250,245,230,.78)','center','700',2);
 
     // 其他车
     for(const s of this.stones)drawCart(s.x,s.y,s.r*1.9,s.rot,'#d5c9ae');
     // 主车
-    drawCart(this.car.x,this.car.y,44,this.car.rot,'#e6d9bd');
+    drawCart(this.car.x,this.car.y,48,this.car.rot,'#e6d9bd');
 
     // 瞄准线
     if(this.phase==='aim'||this.phase==='hold'||this.phase==='power'){
       ctx.save();
       ctx.strokeStyle='rgba(250,245,230,.8)';ctx.lineWidth=2;
       ctx.setLineDash([8,8]);
-      const len=90+this.power*170;
+      const len=Hh*.10+this.power*Hh*.42;
       ctx.beginPath();
       ctx.moveTo(this.car.x,this.car.y);
       ctx.lineTo(this.car.x+Math.cos(this.ang)*len,this.car.y+Math.sin(this.ang)*len);
       ctx.stroke();ctx.setLineDash([]);
       ctx.restore();
-      // 力度条（左下）
-      const px=36,py=Hh-112,pw=302;
+      // 力度条（底部，跟着屏宽）
+      const px=BX,py=Hh-104,pw=BW;
       paperFill(px,py,pw,74,'#faf3e3',PAL.ink,1.5,3);
       txt('力度',px+18,py+24,11,PAL.ink2,'left','400',2);
       rrect(px+18,py+40,pw-36,18,4);ctx.fillStyle='#e2d3b5';ctx.fill();
@@ -1774,9 +1803,10 @@ const Curl={
       rrect(px+18,py+40,(pw-36)*this.power,18,4);ctx.fillStyle=g2;ctx.fill();
       txt(`${Math.round(this.power*100)}`,px+pw-24,py+24,13,PAL.ink,'right','700');
     }
-    // 顶部说明
-    txt('把购物车推进红心',W/2,44,15,'rgba(250,245,230,.9)','center','700',3);
-    txt(GYRO.on?'左右倾斜瞄准 · 按住往前推手机蓄力 · 松手甩出':'左右拖动瞄准 · 按住屏幕蓄力 · 松手推',W/2,70,11,'rgba(250,245,230,.6)','center','400',1);
+    // 顶部说明（纸片条）
+    paperFill(W*.5-236,10,472,58,'#faf3e3',PAL.ink,1.4,3);
+    txt('把购物车推进红心',W/2,34,15,PAL.ink,'center','700',2);
+    txt(GYRO.on?'左右倾斜瞄准 · 按住往前推手机蓄力 · 松手甩出':'左右拖动瞄准 · 按住屏幕蓄力 · 松手推',W/2,54,11,PAL.ink2,'center','400',1);
   }
 };
 const c_rad=()=>34;
@@ -1840,7 +1870,7 @@ function cardPos(i){
   const col=i%perRow,row=(i/perRow)|0;
   return {x:x0+col*(w+gx),y:y0+row*(h+gy),w,h};
 }
-function toMenu(){WANT_P=false;G.scene='menu';syncRotHint();setTitle('');setBtns([]);syncPad();if(!AUD.muted)bgmStart('menu');}
+function toMenu(){WANT_P=false;resize();G.scene='menu';syncRotHint();setTitle('');setBtns([]);syncPad();if(!AUD.muted)bgmStart('menu');}
 function totalScore(){
   const v=LEVELS.map(l=>G.results[l.id]).filter(x=>x!=null);
   return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length):0;
