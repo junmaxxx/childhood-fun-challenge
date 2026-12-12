@@ -3481,18 +3481,18 @@ const Brawl={
   },
   /* 撞击声：玻璃清脆、瓷器中频、陶器闷响 */
   hitSound(mat,sp){
-    const t=ACnow(),str=clamp((sp-60)/520,.28,1);
+    const t=ACnow(),str=clamp((sp-25)/380,.38,1);
     if(mat==='glass'){
-      tone(2500+Math.random()*800,t,.13,'sine',.055*str,1750);
-      tone(3900+Math.random()*700,t+.004,.08,'sine',.028*str,2900);
-      noiseHit(t,.05,.05*str,5400,.9,'highpass');
+      tone(2500+Math.random()*800,t,.13,'sine',.11*str,1750);
+      tone(3900+Math.random()*700,t+.004,.08,'sine',.055*str,2900);
+      noiseHit(t,.05,.10*str,5400,.9,'highpass');
     }else if(mat==='ceramic'){
-      tone(880+Math.random()*200,t,.19,'triangle',.05*str,700);
-      tone(1460+Math.random()*260,t+.006,.11,'sine',.022*str,1150);
-      noiseHit(t,.07,.04*str,2300,1.1,'bandpass');
+      tone(880+Math.random()*200,t,.19,'triangle',.10*str,700);
+      tone(1460+Math.random()*260,t+.006,.11,'sine',.045*str,1150);
+      noiseHit(t,.07,.08*str,2300,1.1,'bandpass');
     }else{
-      tone(148,t,.17,'sine',.085*str,78);
-      noiseHit(t,.09,.045*str,420,.8,'lowpass');
+      tone(148,t,.17,'sine',.15*str,78);
+      noiseHit(t,.09,.09*str,420,.8,'lowpass');
     }
   },
   /* 碎裂声：密集玻璃叮 + 沙沙 / 瓷片嗒 / 陶土闷崩 */
