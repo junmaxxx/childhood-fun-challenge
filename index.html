@@ -3320,22 +3320,30 @@ function drawResult(){
 }
 
 /* ============================================================
-   关卡七：瓶罐擂台赛（吊瓶格斗）
+   关卡七：瓶罐擂台赛（吊瓶格斗 · 二轮）
+   选手扩充 / 部位硬度 / 材质声响 / 碎裂规则 / 手感直控
    ============================================================ */
 const BRAWL_ITEMS=[
-  {id:'beer',  name:'啤酒瓶',   shape:'bottle', col:'#3f6f9c', cap:'#2c5273', hp:4, atk:1.00, desc:'均衡，耐撞'},
-  {id:'glass', name:'玻璃杯',   shape:'cup',     col:'#cfe6ee', cap:'#9fc3d2', hp:2, atk:.75,  desc:'轻巧，易碎'},
-  {id:'green', name:'绿玻璃瓶', shape:'bottle',  col:'#4d7a4a', cap:'#356035', hp:3, atk:.95,  desc:'薄玻璃，脆'},
-  {id:'vase',  name:'青花瓷瓶', shape:'vase',    col:'#efe9d8', cap:'#2c5273', hp:5, atk:1.25, desc:'厚重耐撞'},
-  {id:'flower',name:'彩绘花瓶', shape:'flask',   col:'#c97b8a', cap:'#8a4a5a', hp:3, atk:1.10, desc:'好看也能撞'},
-  {id:'pot',   name:'粗陶罐',   shape:'pot',     col:'#a8623f', cap:'#7d4529', hp:6, atk:1.45, desc:'笨重，砸得疼'}
+  {id:'beer',  name:'啤酒瓶',   shape:'bottle', mat:'glass',   col:'#3f6f9c', trim:'#2c5273', hp:4, atk:1.00, desc:'均衡耐撞'},
+  {id:'glass', name:'玻璃杯',   shape:'cup',    mat:'glass',   col:'#cfe6ee', trim:'#9fc3d2', hp:2, atk:.75,  desc:'轻巧易碎'},
+  {id:'green', name:'绿玻璃瓶', shape:'bottle', mat:'glass',   col:'#4d7a4a', trim:'#356035', hp:3, atk:.95,  desc:'薄玻璃，脆'},
+  {id:'vase',  name:'青花瓷瓶', shape:'vase',   mat:'ceramic', col:'#efe9d8', trim:'#2c5273', hp:5, atk:1.25, desc:'厚重耐撞'},
+  {id:'flower',name:'彩绘花瓶', shape:'flask',  mat:'glass',   col:'#c97b8a', trim:'#8a4a5a', hp:3, atk:1.10, desc:'好看也能撞'},
+  {id:'pot',   name:'粗陶罐',   shape:'pot',    mat:'clay',    col:'#a8623f', trim:'#7d4529', hp:6, atk:1.45, desc:'笨重砸得疼'},
+  {id:'wine',  name:'红酒杯',   shape:'wine',   mat:'glass',   col:'#b85c6e', trim:'#7a3545', hp:1, atk:.60,  desc:'细颈一碰就碎'},
+  {id:'oil',   name:'油瓶',     shape:'oil',    mat:'glass',   col:'#7a8a3c', trim:'#556226', hp:3, atk:.90,  desc:'扁身省力'},
+  {id:'jug',   name:'果汁壶',   shape:'jug',    mat:'ceramic', col:'#d9c37a', trim:'#9a7f3a', hp:5, atk:1.20, desc:'大肚有后劲'},
+  {id:'tank',  name:'扎啤杯',   shape:'tank',   mat:'glass',   col:'#dfe9d2', trim:'#a9bd8c', hp:3, atk:1.00, desc:'厚壁扛撞'}
 ];
+/* 部位硬度倍率：颈口最脆，瓶身中等，瓶底最硬 */
+const BRAWL_ZONE={neck:1.6,body:1.0,base:.7};
 const BRAWL_ROUNDS=[
-  {item:1, name:'玻璃杯 · 小厂队',     sA:.55, sW:2.4},
-  {item:2, name:'绿玻璃瓶 · 杂货铺队', sA:.65, sW:2.7},
-  {item:5, name:'粗陶罐 · 老陈家队',   sA:.72, sW:2.6},
-  {item:3, name:'青花瓷瓶 · 古玩店队', sA:.78, sW:3.0},
-  {item:4, name:'彩绘花瓶 · 卫冕王',   sA:.86, sW:3.3}
+  {item:1, name:'玻璃杯 · 练习队',     mul:1.00, sA:.48, sW:2.2, dodge:0},
+  {item:7, name:'油瓶 · 杂货铺队',     mul:1.04, sA:.56, sW:2.5, dodge:.15},
+  {item:9, name:'扎啤杯 · 小馆队',     mul:1.08, sA:.62, sW:2.7, dodge:.2},
+  {item:5, name:'粗陶罐 · 老陈家队',   mul:1.14, sA:.68, sW:2.6, dodge:.25},
+  {item:3, name:'青花瓷瓶 · 古玩店队', mul:1.22, sA:.74, sW:2.9, dodge:.32},
+  {item:4, name:'彩绘花瓶 · 卫冕王',   mul:1.30, sA:.82, sW:3.1, dodge:.4}
 ];
 const Brawl={
   init(){
@@ -3343,38 +3351,42 @@ const Brawl={
     this.t=0;this.match=0;this.wins=0;this.msg=null;this.spk=[];this.shards=[];
     this.shake=0;this.flash=0;this._tutT=0;this.hint=3.4;
     this.fbOn=false;this.fbTilt=0;this.held=false;this.charge=0;this.hover=-1;
-    this.youItem=null;
+    this.selItem=null;
     this.layoutCards();
     this.phase='select';this.phaseT=0;
     this.setupRound();
   },
   layoutCards(){
-    const n=BRAWL_ITEMS.length,cw=168,ch=204,gap=20;
-    const total=n*cw+(n-1)*gap,x0=W/2-total/2,y=Hh*.30;
-    this.cards=BRAWL_ITEMS.map((def,i)=>({def,x:x0+i*(cw+gap),y,w:cw,h:ch}));
+    const n=BRAWL_ITEMS.length,cw=150,ch=186,gap=14,cols=5;
+    const total=cols*cw+(cols-1)*gap,x0=W/2-total/2,y0=Hh*.235;
+    this.cards=BRAWL_ITEMS.map((def,i)=>{
+      const r=Math.floor(i/cols),c=i%cols;
+      return {def,x:x0+c*(cw+gap),y:y0+r*(ch+16),w:cw,h:ch};
+    });
   },
   setupRound(){
     const r=BRAWL_ROUNDS[this.match];
     this.cfg=r;
     const oppDef=BRAWL_ITEMS[r.item];
-    this.L=Hh*.30;
-    this.beamY=Hh*.10;this.px=W*.5;
-    const A0=.42;
-    const yDef=this.youItem||BRAWL_ITEMS[0];
-    this.you={px:this.px,py:this.beamY,rest:-A0,th:0,om:0,r:26,def:yDef,side:'你'};
-    this.opp={px:this.px,py:this.beamY,rest:A0,th:0,om:0,r:26,def:oppDef,side:r.name};
-    this.hpYou=yDef.hp*30;this.hpOpp=oppDef.hp*30;
+    this.L=Hh*.38;this.beamY=Hh*.12;
+    this.hangL=W*.43;this.hangR=W*.57;
+    const yDef=this.selItem||BRAWL_ITEMS[0];
+    this.you={px:this.hangL,py:this.beamY,rest:-.25,th:0,om:0,r:24,def:yDef,side:'你'};
+    this.opp={px:this.hangR,py:this.beamY,rest:.25,th:0,om:0,r:24,def:oppDef,side:r.name};
+    this.hpYou=yDef.hp*30;this.hpOpp=oppDef.hp*30*r.mul;
     this.hpMaxYou=this.hpYou;this.hpMaxOpp=this.hpOpp;
-    this.timer=0;this.timeMax=30;this.hitCd=0;this.st=0;this.ex=0;this.msg=null;
-    this.koWinner=null;this.winLabel=null;this.broke=null;this.shards=[];
+    this.timer=0;this.timeMax=30;this.hitCd=0;this.st=0;this.msg=null;
+    this.koWinner=null;this.winLabel=null;this.broke=null;this.shards=[];this.spk=[];
+    this.zoneHit=null;
   },
   press(e){
     if(this.phase==='select'){
       const p=toCanvas(e);
       const c=this.cards.find(c=>p.x>c.x&&p.x<c.x+c.w&&p.y>c.y&&p.y<c.y+c.h);
-      if(c){this.youItem=c.def;blip(660,.1,'triangle',.08);this.setupRound();this.phase='windup';this.phaseT=0;}
+      if(c){this.selItem=c.def;blip(660,.1,'triangle',.08);this.setupRound();this.phase='windup';this.phaseT=0;}
       return true;
     }
+    if(this.phase==='ko'){this.advance();return true;}
     this.fbOn=true;this.held=true;
     if(e&&e.clientX!=null){const r=cv.getBoundingClientRect();
       this.fbTilt=clamp(((e.clientX-r.left)/r.width-.5)/.30,-1,1);}
@@ -3392,7 +3404,7 @@ const Brawl={
   },
   release(){
     if(this.phase==='windup'){
-      this.you.om=Math.max(1.4,this.charge*3.4);
+      this.you.om=Math.max(1.3,this.charge*3.5);
       this.phase='fight';this.phaseT=0;blip(520,.14,'triangle',.09);
     }
     this.held=false;this.fbOn=false;this.fbTilt=0;
@@ -3415,25 +3427,49 @@ const Brawl={
     const L=this.L,a=this.ang(f);
     return {x:f.om*L*Math.cos(a),y:-f.om*L*Math.sin(a),a};
   },
-  step(f,u,damp,dt){
-    const G=3800,L=this.L,a=this.ang(f);
-    f.om+=(-(G/L)*Math.sin(a)-damp*f.om+u*(5200/L)*Math.cos(a))*dt;
-    f.om=clamp(f.om,-6.2,6.2);
+  /* 直控物理：倾斜决定目标角度，PD 跟随；松手回中，不自行乱晃 */
+  step(f,u,dt){
+    const target=clamp(u*.9,-.9,.9);
+    const kP=7,kD=4.2;
+    f.om+=((target-f.th)*kP-f.om*kD)*dt;
+    f.om=clamp(f.om,-5.4,5.4);
     f.th+=f.om*dt;
     f.th=clamp(f.th,-1.15,1.15);
-    if(Math.abs(f.th)>=1.15)f.om*=.4;
   },
   scriptOpp(dt){
     const cfg=this.cfg,o=this.opp;
-    const swing=cfg.sA*(.5+.5*Math.sin(this.st*cfg.sW));
-    o.th=(o.rest-swing)-o.rest;
+    const base=cfg.sA*(.5+.5*Math.sin(this.st*cfg.sW));
+    const dodge=cfg.dodge*Math.max(0,Math.sin(this.st*cfg.sW*2+1.3))*.4;
+    const amp=base*(1-dodge);
+    o.th=(o.rest-amp)-o.rest;
     o.om=-cfg.sA*.5*cfg.sW*Math.cos(this.st*cfg.sW);
-    o.om=clamp(o.om,-6.2,6.2);
+    o.om=clamp(o.om,-5.4,5.4);
   },
-  hitTest(dt){
+  zoneOf(f,cx,cy){
+    const p=this.bodyPt(f);
+    const ax=Math.sin(p.ang),ay=Math.cos(p.ang);
+    const vx=cx-p.x,vy=cy-p.y;
+    const t=(vx*ax+vy*ay)/46;
+    if(t<-0.32)return 'neck';
+    if(t>0.32)return 'base';
+    return 'body';
+  },
+  hitSound(mat,str){
+    if(mat==='glass'){noise(.06,.22,4800);blip(2100+Math.random()*400,.06,'square',.045);}
+    else if(mat==='ceramic'){noise(.08,.24,1700);blip(760,.09,'square',.07);}
+    else{noise(.1,.26,480);blip(170,.13,'triangle',.1);}
+  },
+  breakSound(mat){
+    noise(.45,.5,2600);
+    if(mat==='glass'){blip(1200,.25,'triangle',.1);}
+    else if(mat==='ceramic'){blip(520,.3,'triangle',.1);}
+    else{blip(140,.34,'triangle',.12);}
+  },
+  hitTest(){
     if(this.t<(this.hitCd||0))return;
     const a=this.bodyPt(this.you),b=this.bodyPt(this.opp);
     const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),R=this.you.r+this.opp.r;
+    this.zoneHit=null;
     if(d>R||d<=0)return;
     const nx=dx/d,ny=dy/d;
     const va=this.velPt(this.you),vb=this.velPt(this.opp);
@@ -3441,24 +3477,32 @@ const Brawl={
     if(vn<=0)return;
     const e=.58,j=(1+e)*vn;
     const vx=va.x-j*nx,vy=va.y-j*ny,ay=this.ang(this.you);
-    this.you.om=clamp((vx*Math.cos(ay)-vy*Math.sin(ay))/this.L,-6.2,6.2);
+    this.you.om=clamp((vx*Math.cos(ay)-vy*Math.sin(ay))/this.L,-5.4,5.4);
     const sep=Math.min(.62,(R-d+.6)/this.L);
     this.you.th-=Math.sign(nx)*sep;
     const sp=Math.abs(vn);
-    if(sp<150)return;
-    this.hitCd=this.t+.38;
-    const chip=4+sp*.004;
-    const dmgO=chip*this.you.def.atk;
-    const dmgY=chip*this.opp.def.atk;
+    if(sp<60)return;
+    this.hitCd=this.t+.30;
+    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+    const zOpp=this.zoneOf(this.opp,mx,my);
+    const zYou=this.zoneOf(this.you,mx,my);
+    const chip=7+sp*.008;
+    const dmgO=chip*this.you.def.atk*BRAWL_ZONE[zOpp];
+    const dmgY=chip*this.opp.def.atk*BRAWL_ZONE[zYou];
     this.hpOpp-=dmgO;this.hpYou-=dmgY;
     this.ex=dmgO>=dmgY?1:-1;
-    this.shake=Math.min(16,sp*.018+4);this.flash=.28;
-    noise(.10,.12,900+Math.random()*400);blip(this.ex>0?540:240,.10,'square',.07);
+    this.zoneHit=zOpp;
+    this.shake=Math.min(15,sp*.016+3);this.flash=.24;
+    this.hitSound(this.opp.def.mat,sp);
+    /* 碎屑按材质 */
+    const chipCol=this.opp.def.mat==='clay'?'#8a5a3a':(this.opp.def.mat==='ceramic'?'#cfc6ad':'#bfe0ea');
     for(let i=0;i<8;i++){
       const ang=Math.random()*6.28,spd=70+Math.random()*170;
-      this.spk.push({x:(a.x+b.x)/2,y:(a.y+b.y)/2,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd-40,a:1,r:1.6+Math.random()*2.2});
+      this.spk.push({x:mx,y:my,vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd-40,a:1,r:1.6+Math.random()*2.2,col:chipCol});
     }
-    this.msg=this.ex>0?'撞上了！':'被撞了一下';
+    if(zOpp==='neck'&&dmgO>chip*1.3)this.msg='打中颈口 · 脆！';
+    else if(zOpp==='base')this.msg='砸到硬底，反弹了';
+    else this.msg=this.ex>0?'撞上了！':'被撞了一下';
     if(this.hpOpp<=0){this.broke='opp';this.ko(0,'把它撞碎了');}
     else if(this.hpYou<=0){this.broke='you';this.ko(1,'你的选手先碎了');}
   },
@@ -3466,14 +3510,34 @@ const Brawl={
     if(this.phase==='ko')return;
     this.phase='ko';this.phaseT=0;this.koWinner=who;this.tie=!!tie;
     this.winLabel=why;
-    this.flash=.6;this.shake=16;
-    noise(.35,.5,420);blip(who===0?880:160,.3,'triangle',.12);
+    this.flash=.6;this.shake=15;
     const broken=who===0?this.opp:this.you;
+    this.breakSound(broken.def.mat);
+    this.broke=who===0?'opp':'you';
     const p=this.bodyPt(broken);
+    const cnt=broken.def.mat==='clay'?9:(broken.def.mat==='ceramic'?13:18);
     this.shards=[];
-    for(let i=0;i<16;i++){
+    for(let i=0;i<cnt;i++){
       const a=Math.random()*6.28,sp=80+Math.random()*210;
-      this.shards.push({x:p.x,y:p.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-70,a:1,r:2+Math.random()*3.4,col:broken.def.col});
+      const size=broken.def.mat==='clay'?3.5+Math.random()*3:(broken.def.mat==='ceramic'?2.5+Math.random()*2:2+Math.random()*2);
+      this.shards.push({x:p.x,y:p.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-70,a:1,r:size,col:broken.def.col,mat:broken.def.mat,rot:Math.random()*6.28,vr:(Math.random()-.5)*8});
+    }
+  },
+  advance(){
+    if(this.phase!=='ko')return;
+    if(this.koWinner===0){
+      if(!this.tie)this.wins++;
+      if(this.match+1<BRAWL_ROUNDS.length){
+        this.match++;this.setupRound();this.phase='windup';this.phaseT=0;
+        toast(`${this.cfg.name} 拿下 · 下一场 ${BRAWL_ROUNDS[this.match].name}`,'#4d7a4a');
+      }else{
+        finishLevel('brawl',this.wins*20,this.wins>=BRAWL_ROUNDS.length?'全胜封王':'守住了擂台',
+          `六场打完，${this.wins} 次把对手的瓶罐撞碎`);
+      }
+    }else{
+      const sc=this.wins*20;
+      const lb=this.wins>=4?'止步决赛':this.wins>=2?'打进四强':'首轮出局';
+      finishLevel('brawl',sc,lb,`赢 ${this.wins} 场，最后被 ${this.cfg.name} 撞碎了`);
     }
   },
   update(dt){
@@ -3482,44 +3546,33 @@ const Brawl={
     if(this.shake>0)this.shake=Math.max(0,this.shake-dt*26);
     if(this.flash>0)this.flash=Math.max(0,this.flash-dt*2.2);
     this.spk=this.spk.filter(p=>{p.a-=dt*1.5;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=420*dt;return p.a>0;});
-    this.shards=this.shards.filter(p=>{p.a-=dt*1.1;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;return p.a>0;});
+    this.shards=this.shards.filter(p=>{
+      p.a-=dt*1.05;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;p.rot+=p.vr*dt;
+      if(p.y>Hh*.86){p.y=Hh*.86;p.vy*=-.3;p.vx*=.6;}
+      return p.a>0;
+    });
 
     if(this.phase==='select'){this.phaseT+=dt;return;}
 
     if(this.phase==='windup'){
       this.phaseT+=dt;
       if(this.held)this.charge=Math.min(1,this.charge+dt/1.15);
-      this.you.th=-this.charge*.55;this.you.om=0;
+      this.you.th=-this.charge*.5;this.you.om=0;
       return;
     }
 
     if(this.phase==='ko'){
       this.phaseT+=dt;
-      if(this.phaseT>1.7){
-        if(this.koWinner===0){
-          if(!this.tie)this.wins++;
-          if(this.match+1<BRAWL_ROUNDS.length){
-            this.match++;this.setupRound();this.phase='windup';this.phaseT=0;
-            toast(`${this.cfg.name} 拿下 · 下一场 ${BRAWL_ROUNDS[this.match].name}`,'#4d7a4a');
-          }else{
-            finishLevel('brawl',this.wins*20,this.wins>=BRAWL_ROUNDS.length?'全胜封王':'守住了擂台',
-              `五场打完，${this.wins} 次把对手的瓶罐撞碎`);
-          }
-        }else{
-          const sc=this.wins*20;
-          const lb=this.wins>=3?'止步决赛':this.wins>=1?'打进四强':'首轮出局';
-          finishLevel('brawl',sc,lb,`赢 ${this.wins} 场，最后被 ${this.cfg.name} 撞碎了`);
-        }
-      }
+      if(this.phaseT>1.7)this.advance();
       return;
     }
     if(this.phase!=='fight')return;
 
     this.timer+=dt;this.st+=dt;
     const u=this.input();
-    this.step(this.you,u,1.15,dt);
+    this.step(this.you,u,dt);
     this.scriptOpp(dt);
-    this.hitTest(dt);
+    this.hitTest();
     if(this.phase!=='fight')return;
 
     if(this.timer>this.timeMax){
@@ -3529,10 +3582,13 @@ const Brawl={
       else this.ko(0,'时间到 · 平手守平',true);
     }
   },
+  crackLv(f){
+    const r=f===this.you?this.hpYou/this.hpMaxYou:this.hpOpp/this.hpMaxOpp;
+    if(r<.33)return 2;if(r<.67)return 1;return 0;
+  },
   draw(t){
     ctx.save();
     if(this.shake>0)ctx.translate((Math.random()-.5)*this.shake,(Math.random()-.5)*this.shake);
-    /* 底 */
     ctx.fillStyle='#e6dfcb';ctx.fillRect(-30,-30,W+60,Hh+60);
     ctx.fillStyle='#d9d0b6';ctx.fillRect(-30,-30,W+60,Hh*.46);
     grain(-30,-30,W+60,Hh+60,.5);
@@ -3566,12 +3622,11 @@ const Brawl={
       ctx.beginPath();ctx.ellipse(x,y-8,7,10,0,0,7);ctx.fill();ctx.stroke();
     }
     ctx.restore();
-    txt('B  F  C',cx,cy+ry*.42,20,'rgba(43,52,64,.16)','center','700',4);
     txt('瓶罐擂台赛',cx,cy+ry*.42+20,11,'rgba(43,52,64,.18)','center','400',3);
 
     /* 横梁 */
     const halfBeam=Math.min(W*.20,190);
-    const bL=this.px-halfBeam,bR=this.px+halfBeam,by=this.beamY-16;
+    const bL=cx-halfBeam,bR=cx+halfBeam,by=this.beamY-16;
     ctx.save();ctx.fillStyle='rgba(43,52,64,.16)';
     rrect(bL+5,by+6,bR-bL,17,2);ctx.fill();
     rrect(bL,by,bR-bL,17,2);ctx.fillStyle='#d8c19a';ctx.fill();
@@ -3581,17 +3636,15 @@ const Brawl={
     ctx.restore();
     ctx.save();ctx.fillStyle='#2b3440';
     [this.you,this.opp].forEach(f=>{ctx.beginPath();ctx.arc(f.px,f.py,3.4,0,7);ctx.fill();});ctx.restore();
-    ctx.save();ctx.fillStyle='#c9ae82';ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;
-    rrect(this.px-9,this.beamY-22,18,9,2);ctx.fill();ctx.stroke();ctx.restore();
 
-    /* 吊线 + 选手（碎掉的不画） */
+    /* 吊线 + 选手 */
     const drawF=(f,main)=>{
       const p=this.bodyPt(f);
       ctx.save();
       ctx.strokeStyle='rgba(43,52,64,.55)';ctx.lineWidth=1.6;
       ctx.beginPath();ctx.moveTo(f.px,f.py);ctx.lineTo(p.tx,p.ty);ctx.stroke();
       ctx.restore();
-      drawItem(p.tx,p.ty,p.ang,f.def,main);
+      drawItem(p.tx,p.ty,p.ang,f.def,main,this.crackLv(f));
     };
     if(this.broke!=='opp')drawF(this.opp,false);
     if(this.broke!=='you')drawF(this.you,true);
@@ -3599,11 +3652,13 @@ const Brawl={
     /* 碎片 */
     for(const s of this.shards){
       ctx.save();ctx.globalAlpha=Math.max(0,s.a);ctx.fillStyle=s.col;
-      ctx.translate(s.x,s.y);ctx.rotate(s.a*4);ctx.fillRect(-s.r,-s.r,s.r*2,s.r*1.4);
+      ctx.translate(s.x,s.y);ctx.rotate(s.rot);
+      if(s.mat==='glass'){ctx.beginPath();ctx.moveTo(-s.r,0);ctx.lineTo(s.r,-s.r*.6);ctx.lineTo(s.r*.4,s.r);ctx.closePath();ctx.fill();}
+      else ctx.fillRect(-s.r,-s.r*.7,s.r*2,s.r*1.4);
       ctx.restore();
     }
     for(const s of this.spk){
-      ctx.save();ctx.globalAlpha=Math.max(0,s.a);ctx.fillStyle=PAL.gold;
+      ctx.save();ctx.globalAlpha=Math.max(0,s.a);ctx.fillStyle=s.col||PAL.gold;
       ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();ctx.restore();
     }
     if(this.flash>0){ctx.save();ctx.globalAlpha=this.flash*.5;ctx.fillStyle='#fff6cf';
@@ -3614,7 +3669,7 @@ const Brawl={
     txt(`第 ${this.match+1} / ${BRAWL_ROUNDS.length} 场`,W-24,30,13,PAL.ink2,'right','700',1);
     txt(this.cfg.name,W-24,50,11,PAL.ink2,'right','400',0);
 
-    /* 两条耐久条：左你，右对手 */
+    /* 耐久条 */
     const bw=W*.30,bx=W/2-bw/2,byB=Hh-68;
     ctx.save();
     rrect(bx,byB,bw/2-4,13,6);ctx.fillStyle='rgba(43,52,64,.13)';ctx.fill();
@@ -3648,20 +3703,20 @@ const Brawl={
     }
 
     /* 顶部说明 */
-    paperFill(22,8,340,56,'#faf3e3',PAL.ink,1.4,3);
+    paperFill(22,8,360,56,'#faf3e3',PAL.ink,1.4,3);
     txt('把对手的瓶罐撞碎',38,30,14,PAL.ink,'left','700',1.5);
-    txt(this.phase==='windup'?'按住你的选手蓄力，松开甩出':'开战左右倾斜手机 · 抖线对撞',38,50,11,PAL.ink2,'left','400',1);
+    txt(this.phase==='windup'?'按住你的选手蓄力，松开甩出':'开战左右倾斜手机 · 直控吊瓶对撞',38,50,11,PAL.ink2,'left','400',1);
 
     /* 开局指引 */
     if(this.match===0&&this.phase==='windup'&&this._tutT<9){
       const a=this._tutT>7?Math.max(0,(9-this._tutT)/2):1;
-      const bw=360,bh=132,bx=W/2-bw/2,by=Hh*.20;
+      const bw=380,bh=150,bx=W/2-bw/2,by=Hh*.20;
       ctx.save();ctx.globalAlpha=a;
       paperFill(bx,by,bw,bh,'#fdfbf3',PAL.ink,1.6,4);
       txt('怎么玩',W/2,by+27,15,PAL.ink,'center','700',2);
       txt('① 按住左边你的选手往后拉，松开把它甩出去',bx+22,by+58,12,PAL.ink2,'left','400',0);
-      txt('② 开战左右倾斜手机，把吊瓶荡起来撞对手',bx+22,by+86,12,PAL.ink2,'left','400',0);
-      txt('③ 耐久条先被打空的那个，瓶子就碎了',bx+22,by+114,12,PAL.ink2,'left','400',0);
+      txt('② 开战左右倾斜手机，吊瓶跟着手走，撞向对手',bx+22,by+86,12,PAL.ink2,'left','400',0);
+      txt('③ 打颈口最脆，砸到底盘最硬；耐久先空者碎',bx+22,by+114,12,PAL.ink2,'left','400',0);
       ctx.restore();
     }
     if(this.phase==='windup'){
@@ -3671,16 +3726,17 @@ const Brawl={
     if(this.phase==='ko'){
       txt(this.koWinner===0?(this.tie?'平手':'碎了！'):'你输了',W/2,Hh*.44,52,this.koWinner===0?PAL.green:PAL.red,'center','700',4);
       txt((this.koWinner===0?'你':this.opp.def.name)+' · '+this.winLabel,W/2,Hh*.44+42,15,PAL.ink,'center','700',1);
+      txt('点一下继续',W/2,Hh*.44+72,12,PAL.ink2,'center','400',1);
     }
     if(this.msg){
-      const mw=128;
+      const mw=148;
       paperFill(W/2-mw/2,Hh*.285,mw,30,'#faf3e3',PAL.ink,1.3,3);
       txt(this.msg,W/2,Hh*.285+21,14,this.ex>0?PAL.green:PAL.red,'center','700',1);
     }
   },
   drawSelect(){
-    txt('先挑你的上场选手',W/2,Hh*.18,30,PAL.ink,'center','700',4);
-    txt('不同瓶罐：耐久和力道都不一样，挑顺手的',W/2,Hh*.18+30,13,PAL.ink2,'center','400',1);
+    txt('先挑你的上场选手',W/2,Hh*.16,30,PAL.ink,'center','700',4);
+    txt('不同瓶罐：耐久、力道、脆硬部位都不一样',W/2,Hh*.16+30,13,PAL.ink2,'center','400',1);
     const pips=(x,y,n,max,col)=>{
       for(let i=0;i<max;i++){
         ctx.save();ctx.beginPath();ctx.arc(x+i*15,y,4.2,0,7);
@@ -3693,25 +3749,24 @@ const Brawl={
       ctx.save();
       if(hot){ctx.translate(0,-4);}
       paperFill(c.x,c.y,c.w,c.h,'#fdfbf3',PAL.ink,hot?2.2:1.5,4);
-      ctx.save();ctx.translate(c.x+c.w/2,c.y+52);ctx.scale(.72,.72);
-      drawItem(0,0,0,c.def,true);ctx.restore();
-      txt(c.def.name,c.x+c.w/2,c.y+126,14,PAL.ink,'center','700',1.5);
-      txt('耐久',c.x+16,c.y+152,10.5,PAL.ink2,'left','400',0);
-      pips(c.x+52,c.y+149,Math.round(c.def.hp/6*3),3,'#4d7a4a');
-      txt('力道',c.x+16,c.y+176,10.5,PAL.ink2,'left','400',0);
-      pips(c.x+52,c.y+173,Math.round(c.def.atk/1.5*3),3,'#a8623f');
-      txt(c.def.desc,c.x+c.w/2,c.y+196,10.5,PAL.ink2,'center','400',0);
+      ctx.save();ctx.translate(c.x+c.w/2,c.y+50);ctx.scale(.7,.7);
+      drawItem(0,0,0,c.def,true,0);ctx.restore();
+      txt(c.def.name,c.x+c.w/2,c.y+118,14,PAL.ink,'center','700',1.5);
+      txt('耐久',c.x+16,c.y+144,10.5,PAL.ink2,'left','400',0);
+      pips(c.x+52,c.y+141,Math.round(c.def.hp/6*3),3,'#4d7a4a');
+      txt('力道',c.x+16,c.y+166,10.5,PAL.ink2,'left','400',0);
+      pips(c.x+52,c.y+163,Math.round(c.def.atk/1.5*3),3,'#a8623f');
+      txt(c.def.desc,c.x+c.w/2,c.y+180,10,PAL.ink2,'center','400',0);
       ctx.restore();
     }
-    txt('点一张卡片上场',W/2,Hh*.88,13,PAL.ink2,'center','400',1);
+    txt('点一张卡片上场',W/2,Hh*.93,13,PAL.ink2,'center','400',1);
   }
 };
-function drawItem(x,y,ang,def,main){
+function drawItem(x,y,ang,def,main,crack){
   ctx.save();ctx.translate(x,y);ctx.rotate(ang);
-  const col=def.col,trim=def.cap;
+  const col=def.col,trim=def.trim;
   switch(def.shape){
     case 'cup':{
-      /* 玻璃杯 */
       ctx.beginPath();
       ctx.moveTo(-16,4);ctx.lineTo(-13,70);ctx.quadraticCurveTo(-13,76,0,76);
       ctx.quadraticCurveTo(13,76,13,70);ctx.lineTo(16,4);
@@ -3722,7 +3777,6 @@ function drawItem(x,y,ang,def,main){
       break;
     }
     case 'vase':{
-      /* 青花瓷瓶 */
       ctx.beginPath();
       ctx.moveTo(-5,0);ctx.lineTo(-5,20);ctx.quadraticCurveTo(-20,30,-21,48);
       ctx.lineTo(-21,72);ctx.quadraticCurveTo(-21,84,-12,86);ctx.lineTo(12,86);
@@ -3734,7 +3788,6 @@ function drawItem(x,y,ang,def,main){
       break;
     }
     case 'flask':{
-      /* 彩绘花瓶 */
       ctx.beginPath();
       ctx.moveTo(-6,0);ctx.lineTo(-6,18);ctx.quadraticCurveTo(-21,26,-21,46);
       ctx.lineTo(-21,66);ctx.quadraticCurveTo(-21,80,-13,80);ctx.lineTo(13,80);
@@ -3747,7 +3800,6 @@ function drawItem(x,y,ang,def,main){
       break;
     }
     case 'pot':{
-      /* 粗陶罐 */
       ctx.beginPath();
       ctx.moveTo(-13,0);ctx.lineTo(-13,6);ctx.lineTo(-19,10);
       ctx.lineTo(-23,26);ctx.lineTo(-23,68);ctx.quadraticCurveTo(-23,84,0,86);
@@ -3756,6 +3808,57 @@ function drawItem(x,y,ang,def,main){
       ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=PAL.ink;ctx.lineWidth=2;ctx.stroke();
       ctx.fillStyle=trim;ctx.fillRect(-19,12,38,6);
       ctx.beginPath();ctx.ellipse(0,2,13,4,0,0,7);ctx.fillStyle=trim;ctx.fill();ctx.stroke();
+      break;
+    }
+    case 'wine':{
+      /* 红酒杯：碗 + 细颈 + 脚 */
+      ctx.beginPath();
+      ctx.moveTo(-17,0);ctx.quadraticCurveTo(-17,24,0,26);
+      ctx.quadraticCurveTo(17,24,17,0);ctx.closePath();
+      ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=PAL.ink;ctx.lineWidth=2;ctx.stroke();
+      ctx.strokeStyle=PAL.ink;ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(0,26);ctx.lineTo(0,58);ctx.stroke();
+      ctx.beginPath();ctx.ellipse(0,62,13,4,0,0,7);ctx.fillStyle=trim;ctx.fill();ctx.stroke();
+      break;
+    }
+    case 'oil':{
+      ctx.beginPath();
+      ctx.moveTo(-6,8);ctx.lineTo(-6,24);
+      ctx.quadraticCurveTo(-18,34,-18,56);
+      ctx.lineTo(-18,82);ctx.quadraticCurveTo(-18,94,0,94);
+      ctx.quadraticCurveTo(18,94,18,82);
+      ctx.lineTo(18,56);ctx.quadraticCurveTo(18,34,6,24);ctx.lineTo(6,8);
+      ctx.closePath();ctx.fillStyle=col;ctx.fill();
+      ctx.strokeStyle=PAL.ink;ctx.lineWidth=2;ctx.stroke();
+      rrect(-15,50,30,26,2);ctx.fillStyle='#f8f5e9';ctx.fill();
+      ctx.fillStyle=trim;ctx.fillRect(-15,60,30,6);
+      rrect(-8,-2,16,11,2);ctx.fillStyle=trim;ctx.fill();
+      ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;ctx.stroke();
+      break;
+    }
+    case 'jug':{
+      /* 果汁壶：肚 + 嘴 + 把 */
+      ctx.beginPath();
+      ctx.moveTo(-14,8);ctx.lineTo(-22,16);ctx.lineTo(-16,24);
+      ctx.lineTo(-23,34);ctx.lineTo(-23,64);ctx.quadraticCurveTo(-23,80,-12,82);
+      ctx.lineTo(12,82);ctx.quadraticCurveTo(23,80,23,64);ctx.lineTo(23,34);
+      ctx.lineTo(14,24);ctx.lineTo(14,8);ctx.closePath();
+      ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=PAL.ink;ctx.lineWidth=2;ctx.stroke();
+      ctx.strokeStyle=PAL.ink;ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(22,20);ctx.quadraticCurveTo(34,34,22,52);ctx.stroke();
+      ctx.fillStyle=trim;ctx.fillRect(-14,8,28,6);
+      break;
+    }
+    case 'tank':{
+      /* 扎啤杯：厚壁 + 把 */
+      ctx.beginPath();
+      ctx.moveTo(-18,4);ctx.lineTo(-15,66);ctx.quadraticCurveTo(-15,72,0,72);
+      ctx.quadraticCurveTo(15,72,15,66);ctx.lineTo(18,4);ctx.closePath();
+      ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=PAL.ink;ctx.lineWidth=2;ctx.stroke();
+      ctx.beginPath();ctx.ellipse(0,4,18,4.5,0,0,7);ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;ctx.stroke();
+      ctx.strokeStyle=PAL.ink;ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(17,12);ctx.quadraticCurveTo(30,30,17,50);ctx.stroke();
+      ctx.save();ctx.globalAlpha=.3;ctx.fillStyle='#fff';rrect(-12,16,5,38,3);ctx.fill();ctx.restore();
       break;
     }
     default:{
@@ -3777,6 +3880,14 @@ function drawItem(x,y,ang,def,main){
       ctx.fillText(main?'你':'BFC',0,70);
       rrect(-8,-2,16,11,2);ctx.fillStyle=trim;ctx.fill();
       ctx.strokeStyle=PAL.ink;ctx.lineWidth=1.6;ctx.stroke();
+    }
+  }
+  /* 裂纹：按耐久等级 */
+  if(crack>0){
+    ctx.strokeStyle='rgba(43,52,64,.75)';ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(-12,18);ctx.lineTo(-6,34);ctx.lineTo(-13,50);ctx.lineTo(-5,66);ctx.stroke();
+    if(crack>1){
+      ctx.beginPath();ctx.moveTo(11,24);ctx.lineTo(5,40);ctx.lineTo(12,56);ctx.lineTo(4,74);ctx.stroke();
     }
   }
   ctx.restore();
