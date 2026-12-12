@@ -267,7 +267,7 @@ function seal(text,x,y,size=15,color=PAL.red,rot=-.12){
 /* ---------- 关卡表 ---------- */
 const LEVELS=[
   {id:'soup',name:'端面不洒',sub:'武汉边走边吃大赛',hint:'三碗面一路端到终点，别洒',ctrl:'重力感应',ready:true},
-  {id:'curl',name:'推车冰壶',sub:'超市停车场锦标赛',hint:'按住推车，前倾蓄力，横着甩出去',ctrl:'重力感应 · 前倾',ready:true},
+  {id:'curl',name:'推车冰壶',sub:'超市停车场锦标赛',hint:'五局连推：蓄力准度，局局加分',ctrl:'重力感应 · 前倾',ready:true},
   {id:'kick',name:'踢毽子',sub:'巷口耐力赛',hint:'毽子往哪边飘，就用哪只脚',ctrl:'点左/右半屏',ready:true},
   {id:'slap',name:'打纸方',sub:'课间十分钟锦标赛',hint:'按住蓄力，松手拍地掀翻它',ctrl:'按住→松手',ready:true},
   {id:'fire',name:'放爆竹',sub:'村里春节限定',hint:'引线烧完前，用铁锅扣住它',ctrl:'拖动铁锅',ready:true},
@@ -1606,31 +1606,54 @@ const Soup={
 /* ============================================================
    关卡二：推车冰壶
    ============================================================ */
+const CURL_ROUNDS=[
+  {name:'开阔直道',slots:[[.34,-.33],[.34,.33],[.50,-.36],[.50,.36],[.65,-.31],[.65,.31]],rings:[34,70,115],targetX:.155,note:'左右都能绕，对准靶心就行'},
+  {name:'双车道',slots:[[.30,-.27],[.30,.27],[.48,-.27],[.48,.27],[.66,-.27],[.66,.27]],rings:[30,62,102],targetX:.16,note:'挡车贴中线，只剩上下两条窄道'},
+  {name:'错列障碍',slots:[[.30,-.38],[.44,.38],[.58,-.38],[.72,.38]],rings:[30,62,102],targetX:.15,note:'挡车一上一下，走对角绕过去'},
+  {name:'窄门',slots:[[.30,-.30],[.30,.30],[.50,-.30],[.50,.30],[.70,-.30],[.70,.30]],rings:[24,50,86],targetX:.17,note:'挡车排得密，正中一条窄缝'},
+  {name:'远靶',slots:[[.30,-.33],[.30,.33],[.55,-.33],[.55,.33]],rings:[26,54,92],targetX:.10,note:'靶退到最远处，力度要压得更准'}
+];
 const Curl={
   init(){
-    this.phase='aim';
-    this.power=0;this.pdir=1;this.ang=Math.PI;
-    /* 横推：起点贴右沿，靶心在左端，赛道横着吃满整块画面 */
-    this.y0=Hh*.5;
-    this.x0=W-132;
-    this.target={x:W*.155,y:Hh*.5};
+    this.round=0;this.scores=[];
     this.laneT=Math.max(74,Hh*.135);       /* 上沿 */
     this.laneB=Hh-Math.max(74,Hh*.135);    /* 下沿 */
+    this.setupRound();
+  },
+  setupRound(){
+    const R=CURL_ROUNDS[this.round];
+    this.cfg=R;
+    this.phase='aim';
+    this.power=0;this.pdir=1;this.ang=Math.PI;
+    this.y0=Hh*.5;
+    this.x0=W-132;
+    this.target={x:W*R.targetX,y:Hh*.5};
     this.D=this.x0-this.target.x;          /* 可推距离，力度按它标定 */
     this.car={x:this.x0,y:this.y0,vx:0,vy:0,spin:0,rot:0};
     this.stones=[];
-    const r=rnd(77);
-    const slots=[[.34,-.33],[.34,.33],[.50,-.36],[.50,.36],[.65,-.31],[.65,.31]];
-    for(const [fx,fy] of slots){
+    const r=rnd(77+this.round*13);
+    for(const [fx,fy] of R.slots){
       this.stones.push({
         x:W*fx+(r()-.5)*16,
         y:clamp(Hh*.5+fy*Hh*.5+(r()-.5)*12,this.laneT+26,this.laneB-26),
         r:26,vx:0,vy:0,rot:r()*6
       });
     }
-    this.score=null;this.t=0;this.timer=0;
+    this.score=null;this.label=null;this.dist=null;this.t=0;this.timer=0;
     this.shot=0;
     this.holdFB0=0;this._df0=0;this.aimOff=0;
+  },
+  finishRound(){
+    this.scores.push(this.score);
+    if(this.round+1<CURL_ROUNDS.length){
+      toast(`${this.cfg.name} · 开始`,PAL.blue);
+      this.round++;
+      this.setupRound();
+    }else{
+      const avg=Math.round(this.scores.reduce((a,b)=>a+b,0)/this.scores.length);
+      const detail=this.scores.map((s,i)=>`第${i+1}局 ${s} 分`).join(' · ');
+      finishLevel('curl',avg,`${CURL_ROUNDS.length} 局平均`,detail);
+    }
   },
   press(){
     if(this.phase==='aim'){
@@ -1657,7 +1680,7 @@ const Curl={
       const rect=cv.getBoundingClientRect();
       const y=((e.clientY??0)-rect.top)/rect.height*Hh;
       this.aimOff=clamp((Hh*.5-y)/150,-1,1);
-      this.ang=Math.PI-this.aimOff*.12;
+      this.ang=Math.PI-this.aimOff*.16;
     }
   },
   update(dt){
@@ -1666,7 +1689,7 @@ const Curl={
         /* 左右倾斜瞄准 */
         const g=gyroVal()-(gyroZero()==null?0:gyroZero());
         this.aimOff=clamp(g/24,-1,1);
-        this.ang=Math.PI-this.aimOff*.12;
+        this.ang=Math.PI-this.aimOff*.16;
         /* 前后推 = 力量：推得越深、动作越快，力量越大 */
         const fb=gyroFB();
         if(fb!=null){
@@ -1678,7 +1701,7 @@ const Curl={
           const tgt=clamp(depth*.8+speed*.2,0,1);
           this.power+=(tgt-this.power)*clamp(dt*9,0,1);
         }
-      }else{
+      }else if(this.phase!=='aim'){
         this.power+=this.pdir*dt*.95;
         if(this.power>1){this.power=1;this.pdir=-1;}
         if(this.power<0){this.power=0;this.pdir=1;}
@@ -1686,6 +1709,7 @@ const Curl={
       this.t+=dt;
       return;
     }
+    if(this.phase==='between'){this.timer+=dt;if(this.timer>1.6)this.finishRound();return;}
     if(this.phase!=='slide')return;
     this.timer+=dt;
     const c=this.car;
@@ -1723,15 +1747,15 @@ const Curl={
     if(Math.hypot(c.vx,c.vy)<15||this.timer>8.5){
       c.vx=c.vy=0;
       const d=Math.hypot(c.x-this.target.x,c.y-this.target.y);
+      const [ri,rm,ro]=this.cfg.rings;
       let sc,label;
-      if(d<34){sc=100;label='正中靶心';}
-      else if(d<70){sc=72;label='内圈';}
-      else if(d<115){sc=45;label='外圈';}
-      else if(d<175){sc=18;label='差一点';}
+      if(d<ri){sc=100;label='正中靶心';}
+      else if(d<rm){sc=72;label='内圈';}
+      else if(d<ro){sc=45;label='外圈';}
+      else if(d<ro+60){sc=18;label='差一点';}
       else{sc=0;label='出界';}
       this.score=sc;this.label=label;this.dist=Math.round(d);
-      this.phase='done';
-      finishLevel('curl',sc,label,`离靶心 ${Math.round(d)} px`);
+      this.phase='between';this.timer=0;
     }
   },
   draw(t){
@@ -1772,7 +1796,8 @@ const Curl={
 
     // 靶圈
     const tg=this.target;
-    const rings=[[115,'rgba(250,245,230,.10)'],[70,'rgba(250,245,230,.14)'],[34,'rgba(200,85,61,.40)']];
+    const [ri,rm,ro]=this.cfg.rings;
+    const rings=[[ro,'rgba(250,245,230,.10)'],[rm,'rgba(250,245,230,.14)'],[ri,'rgba(200,85,61,.40)']];
     rings.forEach(([r,col])=>{
       ctx.beginPath();ctx.arc(tg.x,tg.y,r,0,7);
       ctx.fillStyle=col;ctx.fill();
@@ -1806,6 +1831,17 @@ const Curl={
       g2.addColorStop(0,'#8fae6a');g2.addColorStop(.65,'#c99a3b');g2.addColorStop(1,'#c8553d');
       rrect(px+18,py+40,(pw-36)*this.power,18,4);ctx.fillStyle=g2;ctx.fill();
       txt(`${Math.round(this.power*100)}`,px+pw-24,py+24,13,PAL.ink,'right','700');
+    }
+    // 右上角：局数徽标
+    txt(`第 ${this.round+1} / ${CURL_ROUNDS.length} 局`,W-24,30,13,PAL.ink2,'right','700',1);
+    txt(this.cfg.name,W-24,52,11,PAL.ink2,'right','400',0);
+    // 两局之间：小结算卡
+    if(this.phase==='between'){
+      const bw=300,bh=150,bx=W/2-bw/2,by=Hh/2-bh/2;
+      paperFill(bx,by,bw,bh,'#fdfbf3',PAL.ink,1.6,4);
+      txt(this.label||'',W/2,by+44,18,PAL.ink,'center','700',2);
+      txt(`${this.score} 分`,W/2,by+80,26,this.score>=70?PAL.green:PAL.red,'center','700',2);
+      txt(this.round+1<CURL_ROUNDS.length?'下一局准备中…':'成绩汇总中…',W/2,by+116,11,PAL.ink2,'center','400',0);
     }
     // 顶部说明（纸片条）
     paperFill(22,8,340,56,'#faf3e3',PAL.ink,1.4,3);
