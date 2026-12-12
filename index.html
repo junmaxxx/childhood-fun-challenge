@@ -3324,26 +3324,26 @@ function drawResult(){
    选手扩充 / 部位硬度 / 材质声响 / 碎裂规则 / 手感直控
    ============================================================ */
 const BRAWL_ITEMS=[
-  {id:'beer',  name:'啤酒瓶',   shape:'bottle', mat:'glass',   col:'#3f6f9c', trim:'#2c5273', hp:4, atk:1.00, desc:'均衡耐撞'},
-  {id:'glass', name:'玻璃杯',   shape:'cup',    mat:'glass',   col:'#cfe6ee', trim:'#9fc3d2', hp:2, atk:.75,  desc:'轻巧易碎'},
-  {id:'green', name:'绿玻璃瓶', shape:'bottle', mat:'glass',   col:'#4d7a4a', trim:'#356035', hp:3, atk:.95,  desc:'薄玻璃，脆'},
-  {id:'vase',  name:'青花瓷瓶', shape:'vase',   mat:'ceramic', col:'#efe9d8', trim:'#2c5273', hp:5, atk:1.25, desc:'厚重耐撞'},
-  {id:'flower',name:'彩绘花瓶', shape:'flask',  mat:'glass',   col:'#c97b8a', trim:'#8a4a5a', hp:3, atk:1.10, desc:'好看也能撞'},
-  {id:'pot',   name:'粗陶罐',   shape:'pot',    mat:'clay',    col:'#a8623f', trim:'#7d4529', hp:6, atk:1.45, desc:'笨重砸得疼'},
-  {id:'wine',  name:'红酒杯',   shape:'wine',   mat:'glass',   col:'#b85c6e', trim:'#7a3545', hp:1, atk:.60,  desc:'细颈一碰就碎'},
-  {id:'oil',   name:'油瓶',     shape:'oil',    mat:'glass',   col:'#7a8a3c', trim:'#556226', hp:3, atk:.90,  desc:'扁身省力'},
-  {id:'jug',   name:'果汁壶',   shape:'jug',    mat:'ceramic', col:'#d9c37a', trim:'#9a7f3a', hp:5, atk:1.20, desc:'大肚有后劲'},
-  {id:'tank',  name:'扎啤杯',   shape:'tank',   mat:'glass',   col:'#dfe9d2', trim:'#a9bd8c', hp:3, atk:1.00, desc:'厚壁扛撞'}
+  {id:'beer',  name:'啤酒瓶',   shape:'bottle', mat:'glass',   col:'#3f6f9c', trim:'#2c5273', hp:4, atk:1.00, hw:18, hh:94, desc:'均衡耐撞'},
+  {id:'glass', name:'玻璃杯',   shape:'cup',    mat:'glass',   col:'#cfe6ee', trim:'#9fc3d2', hp:2, atk:.75,  hw:15, hh:76, desc:'轻巧易碎'},
+  {id:'green', name:'绿玻璃瓶', shape:'bottle', mat:'glass',   col:'#4d7a4a', trim:'#356035', hp:3, atk:.95,  hw:18, hh:94, desc:'薄玻璃，脆'},
+  {id:'vase',  name:'青花瓷瓶', shape:'vase',   mat:'ceramic', col:'#efe9d8', trim:'#2c5273', hp:5, atk:1.25, hw:20, hh:86, desc:'厚重耐撞'},
+  {id:'flower',name:'彩绘花瓶', shape:'flask',  mat:'glass',   col:'#c97b8a', trim:'#8a4a5a', hp:3, atk:1.10, hw:20, hh:80, desc:'好看也能撞'},
+  {id:'pot',   name:'粗陶罐',   shape:'pot',    mat:'clay',    col:'#a8623f', trim:'#7d4529', hp:6, atk:1.45, hw:22, hh:86, desc:'笨重砸得疼'},
+  {id:'wine',  name:'红酒杯',   shape:'wine',   mat:'glass',   col:'#b85c6e', trim:'#7a3545', hp:2, atk:.88,  hw:16, hh:74, desc:'细颈一碰就碎'},
+  {id:'oil',   name:'油瓶',     shape:'oil',    mat:'glass',   col:'#7a8a3c', trim:'#556226', hp:3, atk:.90,  hw:17, hh:94, desc:'扁身省力'},
+  {id:'jug',   name:'果汁壶',   shape:'jug',    mat:'ceramic', col:'#d9c37a', trim:'#9a7f3a', hp:5, atk:1.20, hw:21, hh:82, desc:'大肚有后劲'},
+  {id:'tank',  name:'扎啤杯',   shape:'tank',   mat:'glass',   col:'#dfe9d2', trim:'#a9bd8c', hp:3, atk:1.00, hw:17, hh:72, desc:'厚壁扛撞'}
 ];
 /* 部位硬度倍率：颈口最脆，瓶身中等，瓶底最硬 */
 const BRAWL_ZONE={neck:1.6,body:1.0,base:.7};
 const BRAWL_ROUNDS=[
-  {item:1, name:'玻璃杯 · 练习队',     mul:1.00, sA:.48, sW:2.2, dodge:0},
-  {item:7, name:'油瓶 · 杂货铺队',     mul:1.04, sA:.56, sW:2.5, dodge:.15},
-  {item:9, name:'扎啤杯 · 小馆队',     mul:1.08, sA:.62, sW:2.7, dodge:.2},
-  {item:5, name:'粗陶罐 · 老陈家队',   mul:1.14, sA:.68, sW:2.6, dodge:.25},
-  {item:3, name:'青花瓷瓶 · 古玩店队', mul:1.22, sA:.74, sW:2.9, dodge:.32},
-  {item:4, name:'彩绘花瓶 · 卫冕王',   mul:1.30, sA:.82, sW:3.1, dodge:.4}
+  {item:1, name:'玻璃杯 · 练习队',     mul:1.00, sA:.16, sW:2.2, dodge:0},
+  {item:7, name:'油瓶 · 杂货铺队',     mul:1.04, sA:.20, sW:2.5, dodge:.10},
+  {item:9, name:'扎啤杯 · 小馆队',     mul:1.08, sA:.24, sW:2.7, dodge:.16},
+  {item:5, name:'粗陶罐 · 老陈家队',   mul:1.14, sA:.28, sW:2.6, dodge:.22},
+  {item:3, name:'青花瓷瓶 · 古玩店队', mul:1.22, sA:.32, sW:2.9, dodge:.28},
+  {item:4, name:'彩绘花瓶 · 卫冕王',   mul:1.30, sA:.36, sW:3.1, dodge:.36}
 ];
 const Brawl={
   init(){
@@ -3368,12 +3368,13 @@ const Brawl={
     const r=BRAWL_ROUNDS[this.match];
     this.cfg=r;
     const oppDef=BRAWL_ITEMS[r.item];
-    this.L=Hh*.38;this.beamY=Hh*.12;
-    this.hangL=W*.43;this.hangR=W*.57;
+    this.L=Hh*.50;this.beamY=Hh*.12;
+    /* 两个吊点分开站立，靠摆动荡过去撞；静止垂直下垂 */
+    this.hangL=W*.5-38;this.hangR=W*.5+38;
     const yDef=this.selItem||BRAWL_ITEMS[0];
-    this.you={px:this.hangL,py:this.beamY,rest:-.25,th:0,om:0,r:24,def:yDef,side:'你'};
-    this.opp={px:this.hangR,py:this.beamY,rest:.25,th:0,om:0,r:24,def:oppDef,side:r.name};
-    this.hpYou=yDef.hp*30;this.hpOpp=oppDef.hp*30*r.mul;
+    this.you={px:this.hangL,py:this.beamY,rest:0,th:0,om:0,def:yDef,side:'你'};
+    this.opp={px:this.hangR,py:this.beamY,rest:0,th:0,om:0,def:oppDef,side:r.name};
+    this.hpYou=yDef.hp*20;this.hpOpp=oppDef.hp*20*r.mul;
     this.hpMaxYou=this.hpYou;this.hpMaxOpp=this.hpOpp;
     this.timer=0;this.timeMax=30;this.hitCd=0;this.st=0;this.msg=null;
     this.koWinner=null;this.winLabel=null;this.broke=null;this.shards=[];this.spk=[];
@@ -3427,10 +3428,10 @@ const Brawl={
     const L=this.L,a=this.ang(f);
     return {x:f.om*L*Math.cos(a),y:-f.om*L*Math.sin(a),a};
   },
-  /* 直控物理：倾斜决定目标角度，PD 跟随；松手回中，不自行乱晃 */
+  /* 直控物理：倾斜决定目标角度；欠阻尼跟随，摆过去带速度才有撞击力 */
   step(f,u,dt){
-    const target=clamp(u*.9,-.9,.9);
-    const kP=7,kD=4.2;
+    const target=clamp(u*1.02,-1.02,1.02);
+    const kP=20,kD=2.4;
     f.om+=((target-f.th)*kP-f.om*kD)*dt;
     f.om=clamp(f.om,-5.4,5.4);
     f.th+=f.om*dt;
@@ -3445,48 +3446,100 @@ const Brawl={
     o.om=-cfg.sA*.5*cfg.sW*Math.cos(this.st*cfg.sW);
     o.om=clamp(o.om,-5.4,5.4);
   },
-  zoneOf(f,cx,cy){
-    const p=this.bodyPt(f);
-    const ax=Math.sin(p.ang),ay=Math.cos(p.ang);
-    const vx=cx-p.x,vy=cy-p.y;
-    const t=(vx*ax+vy*ay)/46;
-    if(t<-0.32)return 'neck';
-    if(t>0.32)return 'base';
+  /* 瓶身胶囊：沿吊线方向的圆头长条，尺寸跟选手造型一致 */
+  cap(f){
+    const a=this.ang(f),sn=Math.sin(a),co=Math.cos(a);
+    const hw=f.def.hw||18,hh=f.def.hh||90;
+    const y0=hw*.80,y1=hh-hw*.80;
+    return {ax:f.px+sn*y0,ay:f.py+co*y0,bx:f.px+sn*y1,by:f.py+co*y1,r:hw};
+  },
+  /* 两条线段最近点 */
+  seg2(a0,a1,b0,b1){
+    const d1x=a1.x-a0.x,d1y=a1.y-a0.y,d2x=b1.x-b0.x,d2y=b1.y-b0.y;
+    const rx=a0.x-b0.x,ry=a0.y-b0.y;
+    const A=d1x*d1x+d1y*d1y,E=d2x*d2x+d2y*d2y,F=d2x*rx+d2y*ry,C=d1x*rx+d1y*ry,B=d1x*d2x+d1y*d2y;
+    const den=A*E-B*B;
+    let s=den!==0?clamp((B*F-C*E)/den,0,1):0;
+    let t=(B*s+F)/E;
+    if(t<0){t=0;s=clamp(-C/A,0,1);}
+    else if(t>1){t=1;s=clamp((B-C)/A,0,1);}
+    const p1={x:a0.x+d1x*s,y:a0.y+d1y*s},p2={x:b0.x+d2x*t,y:b0.y+d2y*t};
+    return {p1,p2,dist:Math.hypot(p2.x-p1.x,p2.y-p1.y)};
+  },
+  /* 接触点相对吊点的线速度 */
+  ptVel(f,p){
+    return {x:f.om*(p.y-f.py),y:-f.om*(p.x-f.px)};
+  },
+  /* 部位：按接触点沿瓶身的相对高度判定 */
+  zoneAt(f,p){
+    const a=this.ang(f),sn=Math.sin(a),co=Math.cos(a);
+    const t=(p.x-f.px)*sn+(p.y-f.py)*co;
+    const hh=f.def.hh||90;
+    if(t<hh*.30)return 'neck';
+    if(t>hh*.72)return 'base';
     return 'body';
   },
-  hitSound(mat,str){
-    if(mat==='glass'){noise(.06,.22,4800);blip(2100+Math.random()*400,.06,'square',.045);}
-    else if(mat==='ceramic'){noise(.08,.24,1700);blip(760,.09,'square',.07);}
-    else{noise(.1,.26,480);blip(170,.13,'triangle',.1);}
+  /* 撞击声：玻璃清脆、瓷器中频、陶器闷响 */
+  hitSound(mat,sp){
+    const t=ACnow(),str=clamp((sp-60)/520,.28,1);
+    if(mat==='glass'){
+      tone(2500+Math.random()*800,t,.13,'sine',.055*str,1750);
+      tone(3900+Math.random()*700,t+.004,.08,'sine',.028*str,2900);
+      noiseHit(t,.05,.05*str,5400,.9,'highpass');
+    }else if(mat==='ceramic'){
+      tone(880+Math.random()*200,t,.19,'triangle',.05*str,700);
+      tone(1460+Math.random()*260,t+.006,.11,'sine',.022*str,1150);
+      noiseHit(t,.07,.04*str,2300,1.1,'bandpass');
+    }else{
+      tone(148,t,.17,'sine',.085*str,78);
+      noiseHit(t,.09,.045*str,420,.8,'lowpass');
+    }
   },
+  /* 碎裂声：密集玻璃叮 + 沙沙 / 瓷片嗒 / 陶土闷崩 */
   breakSound(mat){
-    noise(.45,.5,2600);
-    if(mat==='glass'){blip(1200,.25,'triangle',.1);}
-    else if(mat==='ceramic'){blip(520,.3,'triangle',.1);}
-    else{blip(140,.34,'triangle',.12);}
+    const t=ACnow();
+    if(mat==='glass'){
+      for(let i=0;i<7;i++)tone(1900+Math.random()*2600,t+i*.021,.10+Math.random()*.09,'sine',.038,900+Math.random()*700);
+      noiseHit(t,.40,.12,4600,.7,'highpass');
+      noiseHit(t+.05,.22,.06,2600,1.2,'bandpass');
+      tone(118,t,.28,'sine',.06,58);
+    }else if(mat==='ceramic'){
+      for(let i=0;i<5;i++)tone(720+Math.random()*850,t+i*.031,.15,'triangle',.04,500);
+      noiseHit(t,.34,.10,1900,1.0,'bandpass');
+      tone(150,t,.24,'sine',.05,80);
+    }else{
+      tone(112,t,.32,'sine',.11,50);
+      noiseHit(t,.16,.06,360,.7,'lowpass');
+      for(let i=0;i<4;i++)noiseHit(t+.04+i*.038,.13,.045,300,.7,'lowpass');
+    }
   },
   hitTest(){
     if(this.t<(this.hitCd||0))return;
-    const a=this.bodyPt(this.you),b=this.bodyPt(this.opp);
-    const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),R=this.you.r+this.opp.r;
     this.zoneHit=null;
-    if(d>R||d<=0)return;
-    const nx=dx/d,ny=dy/d;
-    const va=this.velPt(this.you),vb=this.velPt(this.opp);
+    const A=this.cap(this.you),B=this.cap(this.opp);
+    const sg=this.seg2({x:A.ax,y:A.ay},{x:A.bx,y:A.by},{x:B.ax,y:B.ay},{x:B.bx,y:B.by});
+    const overlap=A.r+B.r-sg.dist;
+    if(overlap<=0)return;
+    let nx=sg.p2.x-sg.p1.x,ny=sg.p2.y-sg.p1.y;
+    const nl=Math.hypot(nx,ny);
+    if(nl<.001){nx=0;ny=1;}else{nx/=nl;ny/=nl;}
+    const va=this.ptVel(this.you,sg.p1),vb=this.ptVel(this.opp,sg.p2);
     const vn=(va.x-vb.x)*nx+(va.y-vb.y)*ny;
     if(vn<=0)return;
-    const e=.58,j=(1+e)*vn;
-    const vx=va.x-j*nx,vy=va.y-j*ny,ay=this.ang(this.you);
-    this.you.om=clamp((vx*Math.cos(ay)-vy*Math.sin(ay))/this.L,-5.4,5.4);
-    const sep=Math.min(.62,(R-d+.6)/this.L);
-    this.you.th-=Math.sign(nx)*sep;
+    const e=.55,j=(1+e)*vn;
+    const nvx=va.x-j*nx,nvy=va.y-j*ny;
+    const rx=sg.p1.x-this.you.px,ry=sg.p1.y-this.you.py;
+    const rr=Math.max(1,rx*rx+ry*ry);
+    this.you.om=clamp((nvx*ry-nvy*rx)/rr,-5.4,5.4);
+    const sep=clamp(overlap/Math.max(24,Math.hypot(rx,ry))*.9+overlap*.004,.02,.16);
+    this.you.th-=Math.sign(nx||1)*sep;
     const sp=Math.abs(vn);
-    if(sp<60)return;
+    if(sp<25)return;
     this.hitCd=this.t+.30;
-    const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-    const zOpp=this.zoneOf(this.opp,mx,my);
-    const zYou=this.zoneOf(this.you,mx,my);
-    const chip=7+sp*.008;
+    const mx=(sg.p1.x+sg.p2.x)/2,my=(sg.p1.y+sg.p2.y)/2;
+    const zOpp=this.zoneAt(this.opp,sg.p2);
+    const zYou=this.zoneAt(this.you,sg.p1);
+    const chip=9+sp*.012;
     const dmgO=chip*this.you.def.atk*BRAWL_ZONE[zOpp];
     const dmgY=chip*this.opp.def.atk*BRAWL_ZONE[zYou];
     this.hpOpp-=dmgO;this.hpYou-=dmgY;
@@ -3602,7 +3655,7 @@ const Brawl={
     if(this.phase==='select'){this.drawSelect();ctx.restore();return;}
 
     /* 八角笼 */
-    const cx=W/2,cy=Hh*.745,rx=W*.335,ry=Hh*.138;
+    const cx=W/2,cy=Hh*.735,rx=W*.255,ry=Hh*.125;
     const oct=(ox,oy,rxx,ryy)=>{ctx.beginPath();
       for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;
         const x=ox+Math.cos(a)*rxx,y=oy+Math.sin(a)*ryy;
