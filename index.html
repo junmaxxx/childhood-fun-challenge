@@ -162,6 +162,7 @@ if(padEl){
   ['pointerup','pointercancel'].forEach(t=>padEl.addEventListener(t,off,true));
 }
 addEventListener('resize',()=>{DPR=Math.min(2,devicePixelRatio||1);resize();syncRotHint();syncPad();});
+try{initToy();}catch(_){}
 document.addEventListener('click',e=>{
   if(e.target&&e.target.id==='rotSkip'){window.__rotSkip=true;syncRotHint();}
 },true);
@@ -550,16 +551,16 @@ function initGyro(){
 
 const PASS=0.5;             // 剩汤 50% 以上才算过这一关
 const STAGES=[
-  {n:1, len:1500, amp:0,  style:'flat',  hz:[]},
-  {n:2, len:1650, amp:12, style:'roll',  hz:[]},
-  {n:3, len:1750, amp:16, style:'roll',  hz:[]},
-  {n:4, len:1850, amp:20, style:'hill',  hz:['dog']},
-  {n:5, len:1950, amp:22, style:'hill',  hz:['dog','bird']},
-  {n:6, len:2050, amp:24, style:'stair', hz:['dog','bird']},
-  {n:7, len:2150, amp:28, style:'hill',  hz:['cat','bird']},
-  {n:8, len:2200, amp:10, style:'bridge',hz:['dog','cat']},
-  {n:9, len:2300, amp:26, style:'stair', hz:['bird','cat','dog']},
-  {n:10,len:2500, amp:16, style:'beam',  hz:['dog','bird','cat']}
+  {n:1, len:1500, amp:0,  wave:.0020, style:'flat',  hz:[]},
+  {n:2, len:1650, amp:16, wave:.0022, style:'roll',  hz:[]},
+  {n:3, len:1750, amp:26, wave:.0024, style:'roll',  hz:[]},
+  {n:4, len:1850, amp:40, wave:.0024, style:'hill',  hz:['dog']},
+  {n:5, len:1950, amp:52, wave:.0026, style:'hill',  hz:['dog','bird']},
+  {n:6, len:2050, amp:56, wave:.0026, style:'stair', hz:['dog','bird']},
+  {n:7, len:2150, amp:76, wave:.0031, style:'hill',  hz:['cat','bird']},
+  {n:8, len:2200, amp:46, wave:.0025, style:'bridge',hz:['dog','cat']},
+  {n:9, len:2300, amp:84, wave:.0030, style:'stair', hz:['bird','cat','dog']},
+  {n:10,len:2500, amp:80, wave:.0034, style:'beam',  hz:['dog','bird','cat']}
 ];
 const Soup={
   init(){
@@ -577,7 +578,7 @@ const Soup={
   startStage(i){
     const S=STAGES[i];
     this.stage=i;
-    this.len=S.len;this.amp=S.amp;this.style=S.style;
+    this.len=S.len;this.amp=S.amp;this.wave=S.wave||.0022;this.style=S.style;
     this.bowls=S.n;
     this.hz=S.hz.slice();
     this.bowlList=[];
@@ -614,15 +615,15 @@ const Soup={
     }
   },
   H(u){
-    const a=this.amp;
+    const a=this.amp, w=this.wave||.0022;
     if(this.style==='stair'){
-      const f=u/72, k=Math.floor(f), t=clamp((f-k-.72)/.28,0,1), e=t*t*(3-2*t);
-      const A=a*.6*Math.sin(k*1.7), B=a*.6*Math.sin((k+1)*1.7);
+      const f=u/78, k=Math.floor(f), t=clamp((f-k-.58)/.42,0,1), e=t*t*(3-2*t);
+      const A=a*.62*Math.sin(k*1.15), B=a*.62*Math.sin((k+1)*1.15);
       return A+(B-A)*e;
     }
-    if(this.style==='bridge')return a*Math.sin(u*.0016)*.4;
-    if(this.style==='beam')return a*.5*Math.sin(u*.0024);
-    return a*(.62*Math.sin(u*.0021)+.38*Math.sin(u*.0049+1.1));
+    if(this.style==='bridge')return a*(.55*Math.sin(u*w*.8)+.45*Math.sin(u*w*2.1+.7))*.8;
+    if(this.style==='beam')return a*.45*Math.sin(u*w*.9)+a*.18*Math.sin(u*w*2.3+.9);
+    return a*(.55*Math.sin(u*w)+.30*Math.sin(u*w*2.7+1.1)+.15*Math.sin(u*w*5.3+2.4));
   },
   GY(u){return this.baseY-this.H(u);},
   slope(u){return (this.H(u+6)-this.H(u-6))/12;},
@@ -832,7 +833,7 @@ const Soup={
 
     /* ---- 倾斜 ---- */
     const bob=Math.sin(this.t*(this.boost?12.5:8.4))*(this.boost?.026:.016);
-    const grad=clamp(-Math.atan(this.slope(this.prog))*0.72,-0.20,0.20);
+    const grad=clamp(-Math.atan(this.slope(this.prog))*0.80,-0.26,0.26);
     let target;
     if(GYRO.on&&gyroVal()!=null){
       let g=gyroVal()-(gyroZero()==null?0:gyroZero());
@@ -1083,7 +1084,7 @@ const Soup={
 
     // 小人 + 托盘塔
     const gy=this.GY(this.prog);
-    const ang=clamp(Math.atan(this.slope(this.prog))*.8,-0.20,0.20);
+    const ang=clamp(Math.atan(this.slope(this.prog))*.9,-0.26,0.26);
     const bob=Math.sin(this.t*(this.boost?12:9))*2.2;
     const jy=this.jy;
     ctx.save();
@@ -1466,7 +1467,8 @@ const Soup={
     const tipY=y+94, tipX=x+16;
     if(tip)txt(tip,tipX,tipY,12.5,PAL.red,'left','700',1);
     else if(this.spd===0&&!this.air)txt('按住「前进」或「奔跑」才走',tipX,tipY,12,'rgba(58,50,38,.5)','left','700',1);
-    else if(GYRO.on)txt('重力感应 · 端平就稳',tipX,tipY,12,'rgba(58,50,38,.42)','left','700',1);
+    else if(Math.abs(this.slope(this.prog))>0.26)txt('陡坡！端平会洒，反着顶住',tipX,tipY,12,PAL.red,'left','700',1);
+    else if(GYRO.on)txt('重力感应 · 上坡压、下坡抬',tipX,tipY,12,'rgba(58,50,38,.42)','left','700',1);
     ctx.restore();
 
     if(this.warn&&this.warnT>0){
@@ -3069,7 +3071,33 @@ addEventListener('keydown',e=>{
 
 /* ---------------- 全屏 / 横竖屏锁定 ---------------- */
 let __immersiveDone=false;
+/* ---------- bilibili Toy 容器适配 ----------
+   在 Toy 里运行时，横屏/沉浸交给容器（Toy SDK setContainerMode），
+   比网页的 requestFullscreen + orientation.lock 可靠得多 */
+let TOY=false;
+function toySetMode(opt){
+  if(!TOY||!window.toy||!window.toy.setContainerMode)return;
+  try{window.toy.setContainerMode(opt).catch(()=>{});}catch(_){}
+}
+function initToy(){
+  if(!/\bbilibili\.com$/i.test(location.hostname)&&!/\bhdslb\.com$/i.test(location.hostname))return;
+  const s=document.createElement('script');
+  s.src='//s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js';
+  s.onload=()=>{
+    const t=window.toy;
+    if(!t||typeof t.setContainerMode!=='function')return;
+    TOY=true;window.__toy=true;
+    toySetMode({orientation:'landscape',immersive:true});
+    try{
+      if(typeof t.onContainerChange==='function'){
+        t.onContainerChange(()=>{DPR=Math.min(2,devicePixelRatio||1);resize();syncRotHint();});
+      }
+    }catch(_){}
+  };
+  document.head.appendChild(s);
+}
 function lockOrient(which){
+  if(TOY){toySetMode({orientation:which==='portrait'?'portrait':'landscape'});return;}
   try{
     if(screen.orientation&&screen.orientation.lock){
       screen.orientation.lock(which).catch(()=>{});
@@ -3083,6 +3111,7 @@ function fullHint(){                 // 全屏接口被环境禁掉（App 内置
 }
 function goImmersive(){
   if(__immersiveDone)return;__immersiveDone=true;
+  if(TOY)return;                                   // 容器内已沉浸+横屏，别再请求全屏
   const el=document.documentElement;
   const req=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitRequestFullScreen;
   if(!req){fullHint();return;}                     // 内置预览：不支持全屏，提示换浏览器
