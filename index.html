@@ -558,6 +558,14 @@ function gyroFB(){
   if(q===90||q===270)return g;
   return b;
 }
+/* 设备坐标系里的重力方向（单位向量）。平放桌面时 gz≈-1，竖持时 gz≈0。
+   用来判断"手机是不是真的平放在桌上"，跟零点无关。 */
+function gravVec(){
+  const b=GYRO.beta,g=GYRO.gamma;
+  if(b==null||g==null)return null;
+  const br=b*Math.PI/180,gr=g*Math.PI/180;
+  return {x:-Math.cos(br)*Math.sin(gr),y:-Math.sin(br),z:-Math.cos(br)*Math.cos(gr)};
+}
 function gyroVal(){return GYRO.sm!=null?GYRO.sm:gyroRaw();}
 function gyroZero(){return GYRO.zero[gyroQuad()];}
 function setGyroZero(){GYRO.zero[gyroQuad()]=gyroVal();GYRO.sm=null;}
@@ -644,6 +652,7 @@ const Soup={
     this.jy=0;this.jv=0;this.air=false;
     this.slip=0;this.sink=0;this.dust=[];
     this.slosh=0;this.sloshV=0;this.sloshPh=Math.random()*6.28;this.pose=0;
+    this.prevTilt=null;this.flatT=0;
     this.lastLeft=1;this.lastPassed=false;
     this.ground=[];
     const gc=[0,0,0,2,3,3,4,4,5,6][i];
@@ -761,7 +770,7 @@ const Soup={
     if(spd===0&&!this.btn.back){
       this.idle=(this.idle||0)+dt;
       /* 只在确实端平时才对齐零点，否则玩家故意歪着端会被一点点吃掉 */
-      if(this.idle>0.3&&GYRO.on){
+      if(this.idle>0.35&&GYRO.on){
         const gg=(gyroVal()==null?0:gyroVal())-(gyroZero()==null?0:gyroZero());
         if(Math.abs(gg)<3)setGyroZero();
       }
@@ -878,9 +887,27 @@ const Soup={
       this.tiltV+=Math.sin(this.t*3.1)*dt*0.35;
     }
 
+    /* ---- 手机平放桌面：认定此刻就是水平，把零点对齐过来 ----
+       玩家如果把手机撂在桌上，以前会被算成"歪了 90°"一路漏汤 */
+    if(GYRO.on){
+      const gv=gravVec();
+      const flat=!!(gv&&Math.abs(gv.z)>0.88);
+      if(flat&&!this.wasFlat){this.flatCalT=0;this.flatCalDone=false;}
+      if(flat){
+        this.flatCalT=(this.flatCalT||0)+dt;
+        /* 只在"刚放平"的那一下校准一次，之后平放状态下照样能歪着操作 */
+        if(!this.flatCalDone&&this.flatCalT>0.20){
+          const q=gyroQuad(),v=gyroVal();
+          if(v!=null)GYRO.zero[q]=v;
+          this.flatCalDone=true;
+        }
+      }else{this.flatCalT=0;this.flatCalDone=false;}
+      this.wasFlat=flat;
+    }
+
     /* ---- 倾斜 ---- */
-    const bob=Math.sin(this.t*(this.boost?12.5:8.4))*(this.boost?.026:.016);
-    const grad=clamp(-Math.atan(this.slope(this.prog))*0.80,-0.26,0.26);
+    const bob=Math.sin(this.t*(this.boost?12.5:8.4))*(this.boost?.015:.009);
+    const grad=clamp(-Math.atan(this.slope(this.prog))*0.42,-0.13,0.13);
     let target;
     if(GYRO.on&&gyroVal()!=null){
       let g=gyroVal()-(gyroZero()==null?0:gyroZero());
@@ -901,8 +928,11 @@ const Soup={
     this.tilt=lerp(this.tilt,target,1-Math.pow(this.intro>0?.002:.0035,dt));
     /* 汤在碗里荡：有惯性，你越晃它越荡 */
     /* 托盘自己被颠簸带得晃：往哪边飘就往反方向端 */
-    this.sloshPh=(this.sloshPh||0)+dt*(1.5+0.10*Math.ceil(this.bowls/2));
-    this.sloshV+=(-3.0*this.slosh-2.1*this.sloshV+0.072*Math.sin(this.sloshPh))*dt;
+    /* 汤只被"托盘的运动"带起来：倾角变化越快，汤荡得越大。
+       平放不动时 tiltRate=0，汤会自己收敛到静止，不会一直晃。 */
+    const tiltRate=clamp((this.tilt-(this.prevTilt==null?this.tilt:this.prevTilt))/Math.max(dt,1e-4),-3,3);
+    this.prevTilt=this.tilt;
+    this.sloshV+=(-3.2*this.slosh-2.6*this.sloshV-tiltRate*.055)*dt;
     this.slosh+=this.sloshV*dt;
     this.slosh=clamp(this.slosh,-0.38,0.38);
     this.total=this.tilt+this.slosh;
@@ -922,9 +952,10 @@ const Soup={
     for(let i=0;i<this.bowlList.length;i++){
       const b=this.bowlList[i];
       const towerPen=(1-0.045*b.tray)*(b.off===0?1:0.93);
-      const thI=0.070*towerPen*(this.boost?1.22:1);
+      const thI=0.120*towerPen*(this.boost?1.20:1);
       const over=Math.max(0,Math.abs(this.total)-thI);
-      if(over>0){
+      /* 端得够平就别扣汤：0.05（约 3°）以内一律不算洒 */
+      if(over>0&&Math.abs(this.total)>0.050){
         const d=Math.min(this.liqs[i],over*(2.6+0.7*b.tray)*dt*2);
         this.liqs[i]-=d;lost=true;
         if(this.splashCD<=0&&Math.random()<.45)
